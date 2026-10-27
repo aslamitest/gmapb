@@ -1,18 +1,18 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\UserController;
+use App\Http\Controllers\GroupController;
+use App\Http\Controllers\MapController;
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
-*/
+Route::get('/', [GroupController::class, 'home'])->name('home');
 
-Route::get('/', [UserController::class, 'index'])->name('user.index');
-Route::put('/user/{id}', [UserController::class, 'update'])->name('user.update');
+Route::get('/groups/create', [GroupController::class, 'showCreate'])->name('groups.create.form');
+Route::post('/groups/create', [GroupController::class, 'create'])->name('groups.create');
+
+Route::get('/login', [GroupController::class, 'showLogin'])->name('login.form');
+Route::post('/login', [GroupController::class, 'login'])->name('login');
+
+Route::get('/group/{group}', [MapController::class, 'show'])->name('map');
+Route::post('/group/{group}/sync', [MapController::class, 'sync'])->name('group.sync');
+
+Route::post('/exit', [GroupController::class, 'exit'])->name('exit');

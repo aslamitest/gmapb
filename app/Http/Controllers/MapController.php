@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Group;
+use App\Models\GroupMember;
+use Illuminate\Http\Request;
+
+class MapController extends Controller
+{
+    public function show(Request $request, Group $group)
+    {
+        $member = $this->member($request);
+        if (!$member || $member->group_id !== $group->id) {
+            return $this->relativeRedirect(route('home', [], false));
+        }
+
+        return view('map', compact('group', 'member'));
+    }
+
+    public function sync(Request $request, Group $group)
+    {
+        $member = $this->member($request);
+        if (!$member || $member->group_id !== $group->id) {
+            return response()->json(['error' => 'unauthorized'], 401);
+        }
+
+        $data = $request->validate([
+            'lat' => 'nullable|numeric|between:-90,90',
+            'lng' => 'nullable|numeric|between:-180,180',
+        ]);
+
+        if (array_key_exists('lat', $data) && array_key_exists('lng', $data) && $data['lat'] !== null) {
+            $member->forceFill(['lat' => $data['lat'], 'lng' => $data['lng']])->save();
+        }
+        $member->forceFill(['last_seen_at' => now()])->save();
+
+        $cutoff = now()->subSeconds(20);
+        $active = GroupMember::where('group_id', $group->id)
+            ->where('last_seen_at', '>=', $cutoff)
+            ->get(['id', 'name', 'color', 'lat', 'lng']);
+
+        return response()->json([
+            'members' => $active->whereNotNull('lat')->values(),
+            'active_count' => $active->count(),
+            'self' => ['id' => $member->id, 'name' => $member->name],
+        ]);
+    }
+
+    private function member(Request $request)
+    {
+        return GroupMember::find($request->session()->get('member_id'));
+    }
+}

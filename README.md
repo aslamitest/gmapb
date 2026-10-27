@@ -62,3 +62,29 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Group map behind nginx
+
+All form actions, redirects and the location-sync endpoint are emitted as relative
+paths, so the app works on any domain or port without changing `APP_URL`.
+
+Have nginx forward the original scheme/host and let Laravel trust them
+(`TRUSTED_PROXIES` in `.env` must list the proxy address, e.g. `127.0.0.1`):
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host  $host;
+    proxy_set_header X-Forwarded-Port  $server_port;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+}
+```
+
+Keep `SESSION_DOMAIN` empty so the session cookie is issued for whichever host the
+browser used. Browsers only allow geolocation on HTTPS or `localhost`.
+
+After deploying these changes run `php artisan optimize:clear` and restart the Laravel
+process (`php artisan serve`, `php-fpm`, or the supervisor service) so no stale compiled
+views or opcode are served.
