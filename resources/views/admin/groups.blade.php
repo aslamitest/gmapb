@@ -1,0 +1,62 @@
+@extends('admin.layout')
+
+@section('title', 'گروه‌ها')
+
+@section('content')
+    <h1>گروه‌ها</h1>
+
+    @if(session('status'))
+        <div class="ok">{{ session('status') }}</div>
+    @endif
+
+    <table>
+        <thead>
+            <tr>
+                @include('admin.partials.sort-link', ['column' => 'name', 'label' => 'نام گروه'])
+                <th>کد تایید</th>
+                @include('admin.partials.sort-link', ['column' => 'members', 'label' => 'تعداد اعضا'])
+                <th>فعال الان</th>
+                <th>عملیات</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($groups as $group)
+                <tr>
+                    <td><a href="{{ route('admin.members', ['group' => $group->id], false) }}">{{ $group->name }}</a></td>
+                    <td>{{ $group->code }}</td>
+                    <td>{{ $group->members_count }}</td>
+                    <td>{{ $group->active_members_count }}</td>
+                    <td>
+                        <details>
+                            <summary>ویرایش و حذف</summary>
+
+                            <form class="inline" method="POST" action="{{ route('admin.groups.update', $group, false) }}">
+                                @csrf
+                                @method('PUT')
+                                <label>نام<input type="text" name="name" value="{{ $group->name }}" required></label>
+                                <label>کد<input type="text" name="code" value="{{ $group->code }}" required></label>
+                                <button type="submit">ذخیره</button>
+                            </form>
+
+                            <form class="inline" method="POST" action="{{ route('admin.groups.destroy', $group, false) }}">
+                                @csrf
+                                @method('DELETE')
+                                <label>برای حذف، نام گروه را دوباره بنویسید
+                                    <input type="text" name="confirm_name" required>
+                                </label>
+                                <button type="submit" class="danger">حذف گروه و اعضای آن</button>
+                            </form>
+
+                            @error('confirm_name')<div class="err">نام گروه را درست وارد نکردید.</div>@enderror
+                            @error('name')<div class="err">{{ $message }}</div>@enderror
+                        </details>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="5" class="muted">هنوز گروهی ساخته نشده است.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    @include('admin.partials.pager', ['items' => $groups])
+@endsection
