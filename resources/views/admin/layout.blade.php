@@ -36,6 +36,7 @@
         details summary { cursor:pointer; color:#93c5fd; font-size:.85rem; }
         .dot { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:middle; }
     </style>
+    @include("partials.pwa-head")
 </head>
 <body>
 <nav id="nav">
@@ -51,5 +52,6 @@
 <main>
     @yield('content')
 </main>
+    @include("partials.pwa-sw")
 </body>
 </html>

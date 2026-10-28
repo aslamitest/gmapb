@@ -17,6 +17,7 @@
         .hint { font-size:.8rem; color:#64748b; }
         a.back { display:inline-block; margin-top:1rem; color:#94a3b8; font-size:.9rem; }
     </style>
+    @include("partials.pwa-head")
 </head>
 <body>
 <form class="card" method="POST" action="{{ route('groups.create', [], false) }}">
@@ -38,5 +39,6 @@
     <button type="submit">ساختن گروه و ورود</button>
     <a class="back" href="{{ route('home', [], false) }}">بازگشت</a>
 </form>
+    @include("partials.pwa-sw")
 </body>
 </html>

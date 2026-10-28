@@ -16,6 +16,7 @@
         .back { display:block; margin-top:1rem; text-align:center; color:#94a3b8; font-size:.9rem; }
         .err { color:#f87171; font-size:.85rem; margin-top:.5rem; }
     </style>
+    @include("partials.pwa-head")
 </head>
 <body>
 <form class="card" method="POST" action="{{ route('admin.login.post', [], false) }}">
@@ -27,5 +28,6 @@
     <button type="submit">ورود</button>
     <a class="back" href="{{ route('home', [], false) }}">بازگشت به صفحه اصلی</a>
 </form>
+    @include("partials.pwa-sw")
 </body>
 </html>

@@ -24,6 +24,7 @@
         #legend .dot { width:12px; height:12px; border-radius:50%; flex:none; }
         #legend .row span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     </style>
+    @include("partials.pwa-head")
 </head>
 <body>
 <div id="bar">
@@ -151,5 +152,6 @@
     watchPosition();
     map.setView([21.4735, 39.1832], 5);
 </script>
+    @include("partials.pwa-sw")
 </body>
 </html>

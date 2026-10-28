@@ -13,6 +13,7 @@
                background:#1e293b; color:#e2e8f0; border:1px solid #334155; font-size:1.05rem; }
         .btn.primary { background:#2563eb; border-color:#2563eb; }
     </style>
+    @include("partials.pwa-head")
 </head>
 <body>
 <div class="wrap">
@@ -22,5 +23,6 @@
     <a class="btn" href="{{ route('login.form', [], false) }}">ورود به گروه</a>
     <a class="btn" href="{{ route('admin.groups', [], false) }}">پنل مدیریت</a>
 </div>
+    @include("partials.pwa-sw")
 </body>
 </html>

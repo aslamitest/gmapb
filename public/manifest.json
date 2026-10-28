@@ -1,0 +1,34 @@
+{
+    "name": "نقشه گروهی",
+    "short_name": "نقشه گروهی",
+    "description": "موقعیت مکانی همه اعضای گروه را هم‌زمان روی یک نقشه مشترک ببینید.",
+    "id": "https://test1.ac9.ir/",
+    "start_url": "/?source=pwa",
+    "scope": "/",
+    "lang": "fa",
+    "dir": "rtl",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#0f172a",
+    "theme_color": "#0f172a",
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ],
+    "shortcuts": [
+        {
+            "name": "ایجاد گروه جدید",
+            "short_name": "گروه جدید",
+            "url": "/groups/create?source=pwa",
+            "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+        },
+        {
+            "name": "ورود به گروه",
+            "short_name": "ورود",
+            "url": "/login?source=pwa",
+            "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+        }
+    ]
+}

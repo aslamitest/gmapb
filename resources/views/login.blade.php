@@ -16,6 +16,7 @@
         .err { color:#f87171; font-size:.85rem; margin-top:.4rem; }
         a.back { display:inline-block; margin-top:1rem; color:#94a3b8; font-size:.9rem; }
     </style>
+    @include("partials.pwa-head")
 </head>
 <body>
 <form class="card" method="POST" action="{{ route('login', [], false) }}">
@@ -36,5 +37,6 @@
     <button type="submit">ورود به نقشه</button>
     <a class="back" href="{{ route('home', [], false) }}">بازگشت</a>
 </form>
+    @include("partials.pwa-sw")
 </body>
 </html>

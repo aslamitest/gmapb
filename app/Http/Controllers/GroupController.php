@@ -73,12 +73,17 @@ class GroupController extends Controller
 
     private function join(Group $group, string $name)
     {
-        $member = GroupMember::create([
+        // A repeated name inside the same group reuses the existing row instead of
+        // creating a duplicate member; both sessions then drive the same member entry.
+        $member = GroupMember::firstOrNew([
             'group_id' => $group->id,
             'name' => $name,
-            'token' => Str::random(40),
-            'color' => sprintf('#%06x', random_int(0, 0xffffff)),
         ]);
+        if (!$member->exists) {
+            $member->color = sprintf('#%06x', random_int(0, 0xffffff));
+        }
+        $member->token = Str::random(40);
+        $member->save();
 
         session([
             'member_id' => $member->id,
