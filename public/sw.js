@@ -1,7 +1,12 @@
 /* Service worker for نقشه گروهی (group map PWA).
-   Strategy: static assets cache-first, pages network-first with offline fallback.
-   The /sync endpoint and map tiles are never cached — live positions must not come from cache. */
-const VERSION = 'gmap-v1';
+   Strategy: static assets cache-first, pages network-first with offline fallback, and
+   OpenStreetMap tiles cache-first with a bounded LRU so the area a member already looked
+   at still paints when their connection drops.
+   The /sync and /route endpoints are never cached — live positions and route revisions
+   must always come from the network. */
+const VERSION = 'gmap-v2';
+const TILES = VERSION + '-tiles';
+const TILE_MAX = 900;
 const SHELL = [
     '/',
     '/login',
@@ -17,6 +22,8 @@ const SHELL = [
     '/vendor/leaflet/leaflet.js',
 ];
 
+let tileWrites = 0;
+
 self.addEventListener('install', (e) => {
     e.waitUntil(
         caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())
@@ -26,7 +33,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
     e.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+            .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== TILES).map((k) => caches.delete(k))))
             .then(() => self.clients.claim())
     );
 });
@@ -36,8 +43,15 @@ self.addEventListener('fetch', (e) => {
     if (req.method !== 'GET') return;
 
     const url = new URL(req.url);
-    if (url.origin !== self.location.origin) return; // OSM tiles etc. go straight to network
-    if (url.pathname.includes('/sync')) return;
+
+    // تنها منبع خارجیِ کش‌شده کاشی‌های نقشه‌اند؛ هر چیز دیگری مستقیم به شبکه می‌رود.
+    if (/^https:\/\/[abc]\.tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/.test(url.href)) {
+        e.respondWith(fromTiles(req));
+        return;
+    }
+
+    if (url.origin !== self.location.origin) return;
+    if (url.pathname.includes('/sync') || url.pathname.includes('/route')) return;
 
     const accept = req.headers.get('Accept') || '';
     if (req.mode === 'navigate' || accept.includes('text/html')) {
@@ -68,3 +82,28 @@ self.addEventListener('fetch', (e) => {
         )
     );
 });
+
+async function fromTiles(req) {
+    const cache = await caches.open(TILES);
+    const hit = await cache.match(req);
+    if (hit) return hit;
+
+    try {
+        const res = await fetch(req);
+        // Leaflet کاشی‌ها را بدون crossOrigin می‌گیرد، پس پاسخ opaque است و res.ok دروغ می‌گوید.
+        if (res && (res.ok || res.type === 'opaque')) {
+            await cache.put(req, res.clone());
+            if (++tileWrites % 32 === 0) await sweepTiles(cache);
+        }
+        return res;
+    } catch (e) {
+        return new Response('tile unavailable', { status: 503 });
+    }
+}
+
+async function sweepTiles(cache) {
+    const keys = await cache.keys();
+    if (keys.length <= TILE_MAX) return;
+    // CacheStorage زمانِ دسترسی را نگه نمی‌دارد، پس ترتیب keys تقریبی از LRU است.
+    await Promise.all(keys.slice(0, keys.length - TILE_MAX).map((k) => cache.delete(k)));
+}

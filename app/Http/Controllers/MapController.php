@@ -44,7 +44,25 @@ class MapController extends Controller
             'members' => $active->whereNotNull('lat')->values(),
             'active_count' => $active->count(),
             'self' => ['id' => $member->id, 'name' => $member->name],
+            // فقط شناسه‌ی نسخه و خلاصه‌ی مسیر؛ هندسه در یک درخواست جدا و شرطی (۳۰۴) گرفته می‌شود.
+            'route' => $this->routeDescriptor($group),
         ]);
+    }
+
+    private function routeDescriptor(Group $group)
+    {
+        if (!$group->route_rev) {
+            return null;
+        }
+
+        return [
+            'rev' => $group->route_rev,
+            'distance' => $group->route_distance,
+            'duration' => $group->route_duration,
+            'by' => $group->route_set_name,
+            'at' => optional($group->route_set_at)->toIso8601String(),
+            'direct' => !$group->route_geom,
+        ];
     }
 
     private function member(Request $request)

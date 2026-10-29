@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\MapController;
+use App\Http\Controllers\RouteController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\GroupController as AdminGroupController;
 use App\Http\Controllers\Admin\MemberController as AdminMemberController;
@@ -18,6 +19,11 @@ Route::post('/login', [GroupController::class, 'login'])->name('login');
 
 Route::get('/group/{group}', [MapController::class, 'show'])->name('map');
 Route::post('/group/{group}/sync', [MapController::class, 'sync'])->name('group.sync');
+
+Route::post('/group/{group}/route', [RouteController::class, 'store'])->name('group.route.store');
+Route::get('/group/{group}/route/geometry', [RouteController::class, 'geometry'])->name('group.route.geometry');
+Route::get('/group/{group}/route/streets', [RouteController::class, 'streets'])->name('group.route.streets');
+Route::delete('/group/{group}/route', [RouteController::class, 'clear'])->name('group.route.clear');
 
 Route::post('/exit', [GroupController::class, 'exit'])->name('exit');
 

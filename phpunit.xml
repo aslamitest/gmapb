@@ -21,11 +21,19 @@
         <server name="APP_ENV" value="testing"/>
         <server name="BCRYPT_ROUNDS" value="4"/>
         <server name="CACHE_DRIVER" value="array"/>
-        <!-- <server name="DB_CONNECTION" value="sqlite"/> -->
-        <!-- <server name="DB_DATABASE" value=":memory:"/> -->
+        <server name="DB_CONNECTION" value="sqlite"/>
+        <server name="DB_DATABASE" value=":memory:"/>
         <server name="MAIL_MAILER" value="array"/>
         <server name="QUEUE_CONNECTION" value="sync"/>
         <server name="SESSION_DRIVER" value="array"/>
         <server name="TELESCOPE_ENABLED" value="false"/>
+        <!-- هشدارهای مسیریابی در تست‌ها عمدی‌اند و نباید لاگ توسعه را پر کنند. -->
+        <server name="LOG_CHANNEL" value="null"/>
+        <!-- پورت بی‌پاسخ لوکال: اگر تستی Http::fake() را فراموش کند، به سرویس واقعی
+             مسیر نمی‌رود و در همان لحظه خطای اتصال می‌گیرد. -->
+        <server name="OSRM_BASE_URL" value="http://127.0.0.1:9"/>
+        <server name="OSRM_RETRIES" value="1"/>
+        <server name="OSRM_RETRY_BACKOFF_MS" value="0"/>
+        <server name="OSRM_ALTERNATIVES" value="2"/>
     </php>
 </phpunit>
