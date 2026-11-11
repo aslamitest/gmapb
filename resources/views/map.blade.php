@@ -13,12 +13,18 @@
         #bar b { font-size:1.05rem; }
         #bar .pill { background:#1e293b; border:1px solid #334155; border-radius:999px; padding:.25rem .7rem; font-size:.85rem; white-space:nowrap; }
         #bar button { background:#7f1d1d; color:#fff; border:0; border-radius:8px; padding:.45rem .9rem; cursor:pointer; font-size:.9rem; }
-        #bar button.ghost { background:#1e293b; border:1px solid #334155; color:#e2e8f0; }
         #map { position:absolute; top:52px; bottom:0; left:0; right:0; }
-        #status { position:fixed; bottom:10px; left:10px; z-index:1000; background:rgba(15,23,42,.85); color:#cbd5e1;
+        #status { position:fixed; bottom:54px; left:10px; z-index:1000; background:rgba(15,23,42,.85); color:#cbd5e1;
                   padding:.35rem .7rem; border-radius:8px; font-size:.8rem; }
+        /* «موقعیت من»: نقشه را روی موقعیت کاربر قفل می‌کند. پایینِ چپ، زیر چیپ وضعیت. */
+        #follow { position:fixed; bottom:10px; left:10px; z-index:1000; display:flex; align-items:center; gap:.45rem;
+                  background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:999px; padding:.4rem .7rem;
+                  color:#e2e8f0; font-family:inherit; font-size:.8rem; cursor:pointer; }
+        #follow .ic { width:11px; height:11px; border-radius:50%; border:2px solid #94a3b8; flex:none; }
+        #follow.on { background:#2563eb; border-color:#2563eb; color:#fff; }
+        #follow.on .ic { background:#fff; border-color:#fff; }
         /* فهرست اعضا: پایینِ راست نقشه، نام هر عضو با دایره‌ی هم‌رنگ دایره‌اش روی نقشه */
-        #legend { position:fixed; bottom:32px; right:14px; z-index:900; width:210px; max-height:38vh; overflow:auto;
+        #legend { position:fixed; bottom:32px; right:14px; z-index:900; width:210px; max-height:38vh;
                   box-sizing:border-box; background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:12px;
                   padding:.5rem .65rem; color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); font-size:.85rem; }
         #legend .row { display:flex; align-items:center; gap:8px; padding:3px 0; }
@@ -59,6 +65,36 @@
         #streets .strow { display:flex; gap:6px; align-items:baseline; padding:2px 0; font-size:.78rem; }
         #streets .strow .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         #streets .strow .ds { margin-inline-start:auto; color:#94a3b8; font-size:.72rem; white-space:nowrap; }
+/* دکمه قطب نما: بالا سمت چپ نقشه، کمی به راست رفته تا از روی دکمه‌های زوم نقشه نگذارد. */
+        #north { position:fixed; top:64px; left:70px; z-index:1000; display:flex; align-items:center; justify-content:center;
+                  background:radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 75%); border:1px solid #475569;
+                  border-radius:999px; width:56px; height:56px; cursor:pointer; color:#e2e8f0;
+                  box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08); }
+        #north .ic { width:44px; height:44px; position:relative; }
+        /* حلقه بیرونی قطب نما با نشانه‌های درجه‌بندی */
+        #north .ic::before { content:''; position:absolute; inset:0; border:2px solid #64748b; border-radius:50%;
+                              box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); background:radial-gradient(circle at 50% 50%, rgba(15,23,42,.4), rgba(15,23,42,0)); }
+        /* نشانه‌های درجه‌بندی (تیک‌های ریز) */
+        #north .ic::after { content:''; position:absolute; inset:5px; border-radius:50%;
+                              background:repeating-conic-gradient(from 0deg, transparent 0 3deg, rgba(148,163,184,.35) 3deg 4deg);
+                              -webkit-mask:radial-gradient(circle, transparent 55%, #000 56%);
+                                      mask:radial-gradient(circle, transparent 55%, #000 56%); }
+        /* حروف جهت‌های فرعی */
+        #north .ic .card { position:absolute; font-size:9px; font-weight:700; color:#94a3b8; opacity:.85; user-select:none; }
+        #north .ic .card.e { top:50%; right:4px; transform:translateY(-50%); }
+        #north .ic .card.s { bottom:4px; left:50%; transform:translateX(-50%); }
+        #north .ic .card.w { top:50%; left:4px; transform:translateY(-50%); }
+        #north .ic .needle { position:absolute; top:50%; left:50%; width:28px; height:32px; margin-left:-14px; margin-top:-16px;
+                              background:#fff; border-radius:0; transition:none; will-change:transform; transform-origin:center center;
+                              -webkit-clip-path:polygon(50% 0%, 0% 100%, 50% 62%, 100% 100%);
+                                      clip-path:polygon(50% 0%, 0% 100%, 50% 62%, 100% 100%);
+                              filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+        /* حرف N در بالای سوزن */
+        #north .ic .nmark { position:absolute; top:3px; left:50%; transform:translateX(-50%); font-size:12px; font-weight:800;
+                              color:#ff3b3b; text-shadow:0 1px 2px rgba(0,0,0,.6); letter-spacing:.5px; }
+        #north.on { background:radial-gradient(circle at 30% 25%, #1d4ed8 0%, #1e3a8a 75%); border-color:#60a5fa; color:#fff; }
+        #north.on .ic::before { border-color:#fff; }
+        #north.on .ic .nmark { color:#fff; }
     </style>
     @include("partials.pwa-head")
 </head>
@@ -67,7 +103,6 @@
     <b>گروه: {{ $group->name }}</b>
     <span class="grow">شما: {{ $member->name }}</span>
     <span class="pill">اعضای فعال: <span id="count">0</span></span>
-    <button type="button" id="show-route" class="ghost">نمایش مسیر</button>
     <form method="POST" action="{{ route('exit', [], false) }}" style="margin:0">
         @csrf
         <button type="submit">خروج</button>
@@ -105,6 +140,18 @@
 </div>
 <div id="legend"></div>
 <div id="status">در حال انتظار برای موقعیت مکانی…</div>
+<button type="button" id="north" aria-pressed="false" title="اصلاح زاویه نقشه">
+    <span class="ic" aria-hidden="true">
+        <span class="card e" aria-hidden="true">E</span>
+        <span class="card s" aria-hidden="true">S</span>
+        <span class="card w" aria-hidden="true">W</span>
+        <span class="needle"></span>
+        <span class="nmark">N</span>
+    </span>
+</button>
+<button type="button" id="follow" aria-pressed="false">
+    <span class="ic" aria-hidden="true"></span><span class="lb"> موقعیت من</span>
+</button>
 
 <form id="exit-form" method="POST" action="{{ route('exit', [], false) }}" hidden>@csrf</form>
 
@@ -137,6 +184,155 @@
     let firstFit = true;
     let lastMembers = [];
 
+    // «موقعیت من»: تا زمانی که فعال است نقشه روی موقعیت کاربر نگه داشته می‌شود.
+    // حالتِ زنده است و مثل باز/بسته بودن پنل در حافظه نمی‌ماند.
+    const FOLLOW = document.getElementById('follow');
+    let following = false;
+    function setFollowing(on) {
+        following = on;
+        FOLLOW.classList.toggle('on', on);
+        FOLLOW.setAttribute('aria-pressed', on ? 'true' : 'false');
+        keepCentered();
+    }
+    // بدون موقعیت یا در حالت خاموش، کاری نمی‌کند؛ پس هر جایی می‌شود صدا زد.
+    function keepCentered() {
+        if (following && myPos) map.panTo([myPos.lat, myPos.lng], { animate: true });
+    }
+FOLLOW.addEventListener('click', () => setFollowing(!following));
+    // کشیدن نقشه کارِ کاربر است و « موقعیت من» را خاموش می‌کند؛ panTo خودی این رخداد را نمی‌دهد.
+    map.on('dragstart', () => { if (following) setFollowing(false); });
+
+    /* قطب نما: بالا سمت چپ نقشه. سوزن جهت شمال جغرافیایی را نشان می‌دهد. */
+    const NORTH = document.getElementById('north');
+
+    // --- وضعیت سراسری ---
+    let heading = null;          // زاویه خام نرمال‌شده [0, 360)
+    let prevHeading = null;      // آخرین زاویه خام معتبر
+    let needleRotation = 0;      // زاویه پیوسته‌ای که به CSS می‌دهیم
+    let needleRotationSmoothed = 0; // زاویه نرم‌شده برای نمایش
+    const SMOOTH = 0.2;          // ضریب lerp (کمتر = نرم‌تر)
+    let hasInitialized = false;  // آیا اولین مقدار تنظیم شده؟
+    let rafId = null;
+
+    // --- نرمال‌سازی امن زاویه به [0, 360) ---
+    function normalizeAngle(a) {
+        return ((a % 360) + 360) % 360;
+    }
+
+    // --- کوتاه‌ترین اختلاف زاویه، در بازه (-180, 180] ---
+    function shortestDelta(from, to) {
+        let d = normalizeAngle(to - from);
+        if (d > 180) d -= 360;
+        return d;   // حالا در (-180, 180]
+    }
+
+    function setNorth(on) {
+        NORTH.classList.toggle('on', on);
+        NORTH.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    NORTH.addEventListener('click', () => setNorth(heading !== null));
+
+    // --- دریافت زاویه از سنسور ---
+    function onOrientation(e) {
+        let h = null;
+
+        if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
+            // iOS: مقدار مستقیماً heading است (0 = شمال)
+            h = e.webkitCompassHeading;
+        } else if (e.absolute === true && typeof e.alpha === 'number') {
+            // Android: alpha خلاف جهت عقربه است، پس منفی می‌کنیم
+            h = 360 - e.alpha;
+        }
+
+        if (h === null || !isFinite(h)) return;
+
+        const newHeading = normalizeAngle(h);
+
+        // گارد لرزش: اگر تغییر خیلی کوچک بود (< 0.5 درجه) نادیده بگیر
+        if (prevHeading !== null) {
+            const tinyDelta = Math.abs(shortestDelta(prevHeading, newHeading));
+            if (tinyDelta < 0.5) {
+                // فقط اگر واقعاً حرکت جدید نبود، کاری نکن
+                return;
+            }
+        }
+
+        heading = newHeading;
+        scheduleUpdate();
+        setNorth(true);
+    }
+
+    // --- به‌روزرسانی با requestAnimationFrame برای روانی ---
+    function scheduleUpdate() {
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(() => {
+            rafId = null;
+            updateNeedle();
+        });
+    }
+
+    // --- به‌روزرسانی عقربه ---
+    function updateNeedle() {
+        const needle = document.querySelector('#north .needle');
+        if (!needle || heading === null) return;
+
+        if (!hasInitialized) {
+            // اولین بار: زاویه اولیه را مستقیم بگذار
+            needleRotation = -heading;
+            needleRotationSmoothed = needleRotation;
+            hasInitialized = true;
+        } else if (prevHeading !== null) {
+            // همیشه کوتاه‌ترین مسیر را اضافه کن
+            // توجه: مقصد −heading است، پس اختلاف باید منفی اعمال شود
+            const delta = shortestDelta(prevHeading, heading);
+            needleRotation -= delta;
+        } else {
+            // اگر prevHeading null بود ولی hasInitialized true (نباید رخ دهد)
+            needleRotation = -heading;
+        }
+
+        prevHeading = heading;
+
+        // نرمال‌سازی needleRotation برای جلوگیری از رشد بی‌نهایت
+        // (اختیاری، برای جلوگیری از بی‌دقتی float در اعداد خیلی بزرگ)
+        if (Math.abs(needleRotation) > 1e6) {
+            needleRotation = normalizeAngle(needleRotation);
+            if (needleRotation > 180) needleRotation -= 360;
+        }
+
+        // نرم‌سازی با lerp (به‌جای transition CSS تا تداخل نداشته باشد)
+        needleRotationSmoothed += (needleRotation - needleRotationSmoothed) * SMOOTH;
+
+        needle.style.transform = `rotate(${needleRotationSmoothed}deg)`;
+    }
+
+    // --- اتصال شنونده‌ها ---
+    if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', onOrientation, true);
+    } else {
+        window.addEventListener('deviceorientation', onOrientation, true);
+    }
+
+
+
+    // برای دسترسی به حسگر قطب نما در iOS نیاز به permission است.
+    function requestOrientation() {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission().then(state => {
+                if (state === 'granted') {
+                    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                        // iOS may require re-attaching after permission in some cases; ensure absolute listener exists
+                        if (!('ondeviceorientationabsolute' in window)) {
+                            window.addEventListener('deviceorientation', onOrientation);
+                        }
+                    }
+                }
+            }).catch(() => {});
+        }
+    }
+    NORTH.addEventListener('click', requestOrientation, { once: true });
+
     function render(members) {
         lastMembers = members;
         members.forEach(m => {
@@ -160,7 +356,9 @@
         renderOverlay();
         if (members.length && firstFit) {
             firstFit = false;
-            map.fitBounds(L.latLngBounds(members.map(m => [m.lat, m.lng])).pad(0.4));
+            // اگر «موقعیت من» روشن است، دید کاربر به محدودهٔ همهٔ اعضا نمی‌پرد.
+            if (following) keepCentered();
+            else map.fitBounds(L.latLngBounds(members.map(m => [m.lat, m.lng])).pad(0.4));
         }
     }
 
@@ -329,11 +527,6 @@
         else if (!pending.dest) pending.dest = point;
         else if (orderedPending().length < 9) pending.waypoints.push(point);
         drawPending();
-    });
-    document.getElementById('show-route').addEventListener('click', () => {
-        setRoutePanel(true);
-        if (routeLayer.getBounds().isEmpty()) return;
-        map.fitBounds(routeLayer.getBounds().pad(0.2));
     });
 
     document.getElementById('save-route').addEventListener('click', async () => {
@@ -780,6 +973,7 @@
         navigator.geolocation.watchPosition(
             pos => {
                 myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                keepCentered();
                 sync();
             },
             err => { STATUS.textContent = 'خطا در دریافت موقعیت: ' + err.message; },

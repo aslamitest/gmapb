@@ -26,7 +26,10 @@ OpenStreetMap tile layer.
   پس یک درخواست هم‌زمان هم *ارسال* است، هم *دریافت*، هم ضربانِ اتصال؛
 - عضو غیرفعال را از نقشه برمی‌دارد: اگر دو چرخش پیاپی (۲۰ ثانیه) از کسی خبری نشود، دیگر «فعال»
   نیست و شمارندهٔ بالای صفحه هم کم می‌شود؛
-- در نوار بالا نام گروه، نام خودتان، تعداد اعضای فعال، دکمهٔ **نمایش مسیر** و **خروج** را دارد.
+- در نوار بالا نام گروه، نام خودتان، تعداد اعضای فعال و دکمهٔ **خروج** را دارد؛
+- دکمهٔ **موقعیت من** در پایینِ چپِ نقشه دید کاربر را روی خودش قفل می‌کند: تا وقتی پر است با
+  هر موقعیت تازه نقشه جابه‌جا می‌شود تا کاربر وسط صفحه بماند، و اگر خودش نقشه را بکشد
+  خودکار خالی می‌شود.
 
 روی همان نقشه می‌توان **مسیر گروه** را هم ساخت: مبدأ و مقصد (و تا هفت نقطهٔ میانی) را با کلیک روی
 نقشه انتخاب می‌کنید، سرور آن را به هندسهٔ واقعی خیابان‌ها تبدیل می‌کند و خط مسیر به همهٔ اعضای گروه
@@ -65,9 +68,16 @@ OpenStreetMap tile layer.
    the page `fetch`es `POST /group/{group}/sync` with `{lat, lng}`. That one request both uploads
    my position and downloads everyone else's, so it is the sync *and* the heartbeat.
 8. The reply replaces the markers: new members get a marker, moved members get `setLatLng`, and
-   members missing from the reply have their marker removed. The first reply fits the bounds.
-9. A member is "active" while `last_seen_at` is within the last 20 seconds, so a closed tab
-   disappears from the map after two missed ticks.
+   members missing from the reply have their marker removed. The first reply fits the bounds —
+   unless **موقعیت من** is on, in which case it centres on me instead.
+9. **موقعیت من** (`#follow`, bottom-left, under the status chip) is a follow-me lock. Tapping it
+   fills the pill and `panTo`s the map onto my coordinates; every later geolocation fix pans again,
+   so I stay centred while walking. A real drag fires Leaflet's `dragstart` and empties the pill —
+   `panTo` itself never fires that event, so the lock cannot switch itself off. Pinch-zoom keeps it,
+   since zooming is not panning away. Unlike the route panel's open/closed state, this is live view
+   state and is deliberately not remembered between visits.
+10. A member is "active" while `last_seen_at` is within the last 20 seconds, so a closed tab
+    disappears from the map after two missed ticks.
 
 ### `POST /group/{group}/sync`
 
@@ -94,10 +104,10 @@ waypoints, all picked by clicking the map (or with **از موقعیت من**, w
 the page already has). There is no address search, so no geocoder is involved.
 
 The controls sit in the **مسیر گروه** panel and its whole header is one toggle button: tapping it
-collapses the panel to that header bar, which is what makes the page usable on a phone — open, the
-panel covers a good part of the map. Collapsed, the header carries a one-line summary instead
-(**۲٫۴ کیلومتر · ۴ دقیقه**, or **در حال آماده‌سازی…** / **مسیریابی انجام نشد** while routing has not
-produced a polyline). **نمایش مسیر** in the top bar opens the panel again. The open/closed choice is
+collapses the panel to that header bar, tapping the bar again opens it — that is what makes the page
+usable on a phone, because open, the panel covers a good part of the map. Collapsed, the header
+carries a one-line summary instead (**۲٫۴ کیلومتر · ۴ دقیقه**, or **در حال آماده‌سازی…** /
+**مسیریابی انجام نشد** while routing has not produced a polyline). The open/closed choice is
 per browser, not per group members.
 
 1. `POST /group/{group}/route` stores the picked points on the `groups` row and asks the routing
