@@ -95,6 +95,13 @@
         #north.on { background:radial-gradient(circle at 30% 25%, #1d4ed8 0%, #1e3a8a 75%); border-color:#60a5fa; color:#fff; }
         #north.on .ic::before { border-color:#fff; }
         #north.on .ic .nmark { color:#fff; }
+        #mic-btn { position:fixed; bottom:24px; left:50%; z-index:1000; display:flex; align-items:center; justify-content:center;
+                  transform:translateX(-50%); background:radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 75%); border:1px solid #475569;
+                  border-radius:999px; width:56px; height:56px; cursor:pointer; color:#e2e8f0;
+                  box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08); }
+        #mic-btn .ic { width:22px; height:22px; display:flex; align-items:center; justify-content:center; }
+        #mic-btn:hover { filter:brightness(1.15); }
+        #mic-btn.on { background:#dc2626; border-color:#ef4444; box-shadow:0 0 0 6px rgba(239,68,68,.3); }
     </style>
     @include("partials.pwa-head")
 </head>
@@ -149,6 +156,14 @@
         <span class="nmark">N</span>
     </span>
 </button>
+<button type="button" id="mic-btn" title="صوت" aria-label="صوت">
+    <span class="ic" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+            <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/>
+            <path d="M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.93V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.07A7 7 0 0 0 19 11z"/>
+        </svg>
+    </span>
+</button>
 <button type="button" id="follow" aria-pressed="false">
     <span class="ic" aria-hidden="true"></span><span class="lb"> موقعیت من</span>
 </button>
@@ -170,6 +185,122 @@
     const ROUTE_INFO = document.getElementById('routeinfo');
     const ROUTE_SUM = document.getElementById('route-sum');
     const ROUTE_PANEL = document.getElementById('route');
+    const AUDIO_UPLOAD_URL = @json(route('group.audio.upload', $group, false));
+
+    // --- Microphone: press-hold to record, release to playback (local only) ---
+    (function () {
+        const micBtn = document.getElementById('mic-btn');
+        if (!micBtn) return;
+        const micTitle = micBtn.getAttribute('title') || 'صوت';
+        let mediaRecorder = null;
+        let chunks = [];
+        let stream = null;
+        let recording = false;
+        let playbackAudio = null;
+
+        function setStatus(msg) {
+            micBtn.title = msg || micTitle;
+        }
+        function cleanupStream() {
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                stream = null;
+            }
+        }
+        async function startRecording(e) {
+            if (recording) return;
+            if (e) e.preventDefault();
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                setStatus('این مرورگر از ضبط صوت پشتیبانی نمی‌کند.');
+                return;
+            }
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            } catch (err) {
+                setStatus('دسترسی به میکروفون ممکن نشد.');
+                cleanupStream();
+                return;
+            }
+            chunks = [];
+            try {
+                mediaRecorder = new MediaRecorder(stream);
+            } catch (err) {
+                setStatus('این مرورگر از ضبط صوت پشتیبانی نمی‌کند.');
+                cleanupStream();
+                return;
+            }
+            mediaRecorder.ondataavailable = function (ev) {
+                if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+            mediaRecorder.onstop = function () {
+                const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || 'audio/webm' });
+                chunks = [];
+                cleanupStream();
+                // ۱) پخش محلی فوری تا کاربر صدا را بشنود
+                if (blob.size > 0) {
+                    try {
+                        const url = URL.createObjectURL(blob);
+                        if (playbackAudio) { try { playbackAudio.pause(); } catch (_) {} }
+                        playbackAudio = new Audio(url);
+                        playbackAudio.onended = function () { URL.revokeObjectURL(url); };
+                        playbackAudio.onerror = function () { URL.revokeObjectURL(url); };
+                        playbackAudio.play().catch(function () { URL.revokeObjectURL(url); });
+                    } catch (_) { /* ignore playback errors */ }
+                }
+                // ۲) ارسال به سرور برای ذخیره در پوشهٔ صوتی
+                if (blob.size > 0 && AUDIO_UPLOAD_URL) {
+                    const fd = new FormData();
+                    fd.append('audio', blob, 'recording.' + ((blob.type || 'audio/webm').split('/')[1] || 'webm'));
+                    setStatus('در حال ارسال به سرور...');
+                    fetch(AUDIO_UPLOAD_URL, {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        body: fd
+                    }).then(function (res) {
+                        return res.ok ? res.json() : null;
+                    }).then(function (data) {
+                        if (data && data.path) {
+                            setStatus('✅ ذخیره شد: ' + data.name);
+                        } else {
+                            setStatus('❌ خرابی در ذخیره.');
+                        }
+                    }).catch(function () {
+                        setStatus('❌ خطای شبکه.');
+                    });
+                } else {
+                    setStatus(micTitle);
+                }
+            };
+            recording = true;
+            micBtn.classList.add('on');
+            setStatus('در حال ضبط...');
+            mediaRecorder.start();
+        }
+        function stopRecording(e) {
+            if (!recording) return;
+            recording = false;
+            micBtn.classList.remove('on');
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                try { mediaRecorder.stop(); } catch (_) { cleanupStream(); setStatus(micTitle); }
+            } else {
+                cleanupStream();
+                setStatus(micTitle);
+            }
+            mediaRecorder = null;
+        }
+
+        micBtn.addEventListener('pointerdown', startRecording);
+        micBtn.addEventListener('pointerup', stopRecording);
+        micBtn.addEventListener('pointercancel', stopRecording);
+        micBtn.addEventListener('pointerleave', stopRecording);
+        window.addEventListener('mouseup', stopRecording);
+        window.addEventListener('touchend', stopRecording, { passive: true });
+        window.addEventListener('touchcancel', stopRecording, { passive: true });
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) stopRecording();
+        });
+    })();
+
     const ROUTE_TOGGLE = document.getElementById('route-toggle');
     const STREETS_LIST = document.getElementById('streets');
 
