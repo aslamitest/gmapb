@@ -21,6 +21,9 @@ Route::post('/login', [GroupController::class, 'login'])->name('login');
 Route::get('/group/{group}', [MapController::class, 'show'])->name('map');
 Route::post('/group/{group}/sync', [MapController::class, 'sync'])->name('group.sync');
 Route::post('/group/{group}/audio', [AudioController::class, 'upload'])->name('group.audio.upload');
+Route::get('/group/{group}/audio', [AudioController::class, 'index'])->name('group.audio.index');
+Route::get('/group/{group}/audio/all', [AudioController::class, 'all'])->name('group.audio.all');
+Route::get('/group/{group}/audio/{audio}', [AudioController::class, 'serve'])->name('group.audio.serve');
 
 Route::post('/group/{group}/route', [RouteController::class, 'store'])->name('group.route.store');
 Route::get('/group/{group}/route/geometry', [RouteController::class, 'geometry'])->name('group.route.geometry');

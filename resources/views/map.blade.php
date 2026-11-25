@@ -32,6 +32,9 @@
         #legend .row span:nth-child(2) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         #legend .meta { margin-inline-start:auto; color:#94a3b8; font-size:.72rem; white-space:nowrap; }
         #legend .meta.off { color:#fca5a5; }
+        /* علامت صوت آماده پخش در فهرست اعضا */
+        #legend .row .vmark { flex:none; width:18px; height:18px; border-radius:50%; background:#ef4444;
+                              display:flex; align-items:center; justify-content:center; font-size:11px; color:#fff; }
         /* پنل مسیر: بالایِ راست، همان استایل پنل اعضا؛ سرآیند آن یک دکمه‌ی باز/بسته است */
         #route { position:fixed; top:64px; right:14px; z-index:900; width:200px; box-sizing:border-box;
                  background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:12px;
@@ -65,7 +68,34 @@
         #streets .strow { display:flex; gap:6px; align-items:baseline; padding:2px 0; font-size:.78rem; }
         #streets .strow .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         #streets .strow .ds { margin-inline-start:auto; color:#94a3b8; font-size:.72rem; white-space:nowrap; }
-/* دکمه قطب نما: بالا سمت چپ نقشه، کمی به راست رفته تا از روی دکمه‌های زوم نقشه نگذارد. */
+        /* پنل صداهای ارسالی گروه: بالای راست، زیر مسیر گروه */
+        #voice-panel { position:fixed; top:158px; right:14px; z-index:900; width:220px; box-sizing:border-box;
+                       background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:12px;
+                       color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); font-size:.85rem; overflow:hidden; }
+        #voice-panel-toggle { display:flex; align-items:center; gap:.4rem; width:100%; box-sizing:border-box;
+                              padding:.5rem .65rem; background:transparent; border:0; color:#fff;
+                              font-family:inherit; font-size:.85rem; cursor:pointer; text-align:start; }
+        #voice-panel-toggle .ttl { font-weight:600; flex:none; }
+        #voice-panel-toggle .count { color:#94a3b8; font-size:.72rem; min-width:0; overflow:hidden; text-overflow:nowrap; margin-inline-start:auto; }
+        #voice-panel-toggle .caret { flex:none; width:7px; height:7px; border-right:2px solid #94a3b8;
+                                     border-bottom:2px solid #94a3b8; transform:rotate(45deg);
+                                     transition:transform .15s ease; margin-inline-start:.2rem; }
+        #voice-panel.collapsed #voice-list { display:none; }
+        #voice-panel.collapsed #voice-toggle .caret { transform:rotate(-135deg); }
+        #voice-list { padding:0 .65rem .5rem; }
+        #voice-empty { color:#94a3b8; font-size:.76rem; margin-bottom:.4rem; line-height:1.5; }
+        #voice-items .vrow { display:flex; align-items:flex-start; gap:6px; padding:.45rem .4rem;
+                             border-bottom:1px solid #334155; cursor:pointer; transition:background .15s ease; }
+        #voice-items .vrow:hover { background:#1e293b; }
+        #voice-items .vrow:last-child { border-bottom:none; }
+        #voice-items .vmeta { flex:1; }
+        #voice-items .vname { font-weight:600; color:#e2e8f0; font-size:.82rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        #voice-items .vtime { color:#94a3b8; font-size:.72rem; white-space:nowrap; }
+        #voice-items .vplay { flex:none; width:28px; height:28px; border-radius:50%; background:#ef4444;
+                              color:#fff; border:none; cursor:pointer; font-size:14px; display:flex;
+                              align-items:center; justify-content:center; }
+        #voice-items .vplay:active { background:#dc2626; }
+/* دکمه قطب نما: بالا سمت چپ نقشه، کمی به راسترفته تا از روی دکمه‌های زوم نقشه نگذارد. */
         #north { position:fixed; top:64px; left:70px; z-index:1000; display:flex; align-items:center; justify-content:center;
                   background:radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 75%); border:1px solid #475569;
                   border-radius:999px; width:56px; height:56px; cursor:pointer; color:#e2e8f0;
@@ -102,6 +132,16 @@
         #mic-btn .ic { width:22px; height:22px; display:flex; align-items:center; justify-content:center; }
         #mic-btn:hover { filter:brightness(1.15); }
         #mic-btn.on { background:#dc2626; border-color:#ef4444; box-shadow:0 0 0 6px rgba(239,68,68,.3); }
+        /* نوتیفیکیشن صوت جدید */
+        #voice-toast { position:fixed; bottom:110px; left:50%; z-index:2000; transform:translateX(-50%) translateY(120px);
+                      visibility:hidden; display:flex; align-items:center; gap:.5rem; background:#1f2937; border:1px solid #374151;
+                      border-radius:10px; color:#fff; font-size:.85rem; padding:.55rem .8rem; box-shadow:0 8px 24px rgba(0,0,0,.5);
+                      transition:transform .25s ease, visibility .25s ease, opacity .25s ease; opacity:0; }
+        #voice-toast.show { transform:translateX(-50%) translateY(0); visibility:visible; opacity:1; }
+        #voice-toast-msg { flex:1; }
+        #voice-toast-play { background:#ef4444; border:none; color:#fff; border-radius:6px; padding:.2rem .7rem; font-size:.8rem; cursor:pointer; }
+        #voice-toast-dismiss { background:transparent; border:none; color:#9ca3af; font-size:1.2rem; line-height:1; cursor:pointer; padding:0 .2rem; }
+        #voice-toast-play:hover { background:#dc2626; }
     </style>
     @include("partials.pwa-head")
 </head>
@@ -145,6 +185,17 @@
         <div id="streets"></div>
     </div>
 </div>
+    <div id="voice-panel">
+        <button type="button" id="voice-panel-toggle" aria-expanded="false" aria-controls="voice-list">
+            <span class="ttl">صداهای ارسالی</span>
+            <span class="count" id="voice-count">۰</span>
+            <span class="caret" aria-hidden="true"></span>
+        </button>
+        <div id="voice-list">
+            <div class="mut" id="voice-empty">هنوز صدا ایرادی نشده است.</div>
+            <div id="voice-items"></div>
+        </div>
+    </div>
 <div id="legend"></div>
 <div id="status">در حال انتظار برای موقعیت مکانی…</div>
 <button type="button" id="north" aria-pressed="false" title="اصلاح زاویه نقشه">
@@ -170,6 +221,12 @@
 
 <form id="exit-form" method="POST" action="{{ route('exit', [], false) }}" hidden>@csrf</form>
 
+    <div id="voice-toast" class="voice-toast" role="alert" aria-live="polite" style="visibility:hidden; opacity:0;">
+        <span class="voice-toast-msg">صوت جدید reçu</span>
+        <button id="voice-toast-play" class="voice-toast-btn">پخش</button>
+        <button id="voice-toast-dismiss" class="voice-toast-dismiss">✕</button>
+    </div>
+
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script>
     const SYNC_URL = @json(route('group.sync', $group, false));
@@ -185,7 +242,55 @@
     const ROUTE_INFO = document.getElementById('routeinfo');
     const ROUTE_SUM = document.getElementById('route-sum');
     const ROUTE_PANEL = document.getElementById('route');
+    const VOICE_ALL_URL = @json(route('group.audio.all', $group, false));
+    const VOICE_PANEL = document.getElementById('voice-panel');
+    const VOICE_TOGGLE = document.getElementById('voice-panel-toggle');
+    const VOICE_COUNT = document.getElementById('voice-count');
+    const VOICE_LIST = document.getElementById('voice-list');
+    const VOICE_ITEMS = document.getElementById('voice-items');
+    const VOICE_EMPTY = document.getElementById('voice-empty');
+    let voiceCollapsed = true;
+
+    function loadVoiceList() {
+        if (!VOICE_ALL_URL) return;
+        fetch(VOICE_ALL_URL, { headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' } })
+            .then(res => res.ok ? res.json() : null)
+            .then(data => {
+                const messages = Array.isArray(data.messages) ? data.messages : [];
+                VOICE_COUNT.textContent = messages.length.toLocaleString('fa');
+                VOICE_ITEMS.innerHTML = '';
+                VOICE_EMPTY.style.display = messages.length ? 'none' : 'block';
+                messages.forEach(msg => {
+                    const row = document.createElement('div');
+                    row.className = 'vrow';
+                    row.onclick = () => { try { const a = new Audio(msg.url); a.play().catch(() => {}); } catch (_) {} };
+                    const meta = document.createElement('div');
+                    meta.className = 'vmeta';
+                    const name = document.createElement('div');
+                    name.className = 'vname';
+                    name.textContent = msg.member_name || 'یک عضو';
+                    const time = document.createElement('div');
+                    time.className = 'vtime';
+                    time.textContent = msg.sent_at ? new Date(msg.sent_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '';
+                    meta.append(name, time);
+                    const btn = document.createElement('button');
+                    btn.className = 'vplay';
+                    btn.textContent = '▶';
+                    row.append(meta, btn);
+                    VOICE_ITEMS.appendChild(row);
+                });
+            });
+    }
+
+    VOICE_TOGGLE.addEventListener('click', () => {
+        voiceCollapsed = !voiceCollapsed;
+        VOICE_TOGGLE.setAttribute('aria-expanded', voiceCollapsed ? 'false' : 'true');
+        VOICE_PANEL.classList.toggle('collapsed', voiceCollapsed);
+        if (!voiceCollapsed) loadVoiceList();
+    });
+
     const AUDIO_UPLOAD_URL = @json(route('group.audio.upload', $group, false));
+    const AUDIO_INDEX_URL = @json(route('group.audio.index', $group, false));
 
     // --- Microphone: press-hold to record, release to playback (local only) ---
     (function () {
@@ -196,7 +301,6 @@
         let chunks = [];
         let stream = null;
         let recording = false;
-        let playbackAudio = null;
 
         function setStatus(msg) {
             micBtn.title = msg || micTitle;
@@ -236,17 +340,6 @@
                 const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || 'audio/webm' });
                 chunks = [];
                 cleanupStream();
-                // ۱) پخش محلی فوری تا کاربر صدا را بشنود
-                if (blob.size > 0) {
-                    try {
-                        const url = URL.createObjectURL(blob);
-                        if (playbackAudio) { try { playbackAudio.pause(); } catch (_) {} }
-                        playbackAudio = new Audio(url);
-                        playbackAudio.onended = function () { URL.revokeObjectURL(url); };
-                        playbackAudio.onerror = function () { URL.revokeObjectURL(url); };
-                        playbackAudio.play().catch(function () { URL.revokeObjectURL(url); });
-                    } catch (_) { /* ignore playback errors */ }
-                }
                 // ۲) ارسال به سرور برای ذخیره در پوشهٔ صوتی
                 if (blob.size > 0 && AUDIO_UPLOAD_URL) {
                     const fd = new FormData();
@@ -301,6 +394,73 @@
         });
     })();
 
+    // --- دریافت و پخش پیام‌های صوتی سایر اعضا ---
+    (function () {
+        if (!AUDIO_INDEX_URL) return;
+        let lastSeen = null;
+
+        function playMessage(msg) {
+            if (!msg || !msg.url) return;
+            try {
+                const audio = new Audio(msg.url);
+                audio.addEventListener('error', function () { /* ignore */ });
+                audio.play().catch(function () { /* autoplay blocked */ });
+            } catch (_) { /* ignore */ }
+        }
+        function showVoiceToast(msg) {
+            if (!msg || !msg.url) return;
+            pendingMsg = msg;
+            const toast = document.getElementById('voice-toast');
+            const txt = document.getElementById('voice-toast-msg');
+            const playBtn = document.getElementById('voice-toast-play');
+            const dismissBtn = document.getElementById('voice-toast-dismiss');
+            if (!toast || !txt || !playBtn || !dismissBtn) return;
+            txt.textContent = 'صوت جدید از ' + (msg.member_name || 'یک عضو') + ' — باز کنید';
+            toast.classList.add('show');
+            const onPlay = function () { toast.classList.remove('show'); playMessage(msg); };
+            const onDismiss = function () { toast.classList.remove('show'); };
+            playBtn.replaceWith(playBtn.cloneNode(true));
+            playBtn = document.getElementById('voice-toast-play');
+            playBtn.addEventListener('click', onPlay, { once: true });
+            dismissBtn.replaceWith(dismissBtn.cloneNode(true));
+            dismissBtn = document.getElementById('voice-toast-dismiss');
+            dismissBtn.addEventListener('click', onDismiss, { once: true });
+            //ismiss خودکار پس از ۱۵ ثانیه
+            setTimeout(onDismiss, 15000);
+        }
+
+        async function pollAudio() {
+            try {
+                const url = lastSeen ? AUDIO_INDEX_URL + '?since=' + encodeURIComponent(lastSeen) : AUDIO_INDEX_URL;
+                const res = await fetch(url, {
+                    method: 'GET',
+                    headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const messages = Array.isArray(data.messages) ? data.messages : [];
+                messages.forEach(function (msg) {
+                    showVoiceToast(msg);
+                    markMemberVoice(msg.member_id, msg.url);
+                    if (msg.sent_at && (!lastSeen || msg.sent_at > lastSeen)) {
+                        lastSeen = msg.sent_at;
+                    }
+                });
+            } catch (_) { /* ignore network errors */ }
+        }
+
+        let started = false;
+        function startPolling() {
+            if (started) return;
+            started = true;
+            pollAudio();
+            setInterval(pollAudio, 5000);
+        }
+        window.addEventListener('pointerdown', startPolling, { once: true });
+        window.addEventListener('keydown', startPolling, { once: true });
+        setTimeout(startPolling, 10000);
+    })();
+
     const ROUTE_TOGGLE = document.getElementById('route-toggle');
     const STREETS_LIST = document.getElementById('streets');
 
@@ -311,9 +471,26 @@
     }).addTo(map);
 
     const markers = new Map();
+    const legendRowMap = new Map();
     let myPos = null;
     let firstFit = true;
     let lastMembers = [];
+
+    const voiceReady = new Map(); // member_id -> { url }
+    function playMemberVoice(url) {
+        if (!url) return;
+        try { const a = new Audio(url); a.play().catch(() => {}); } catch (_) {}
+    }
+    function markMemberVoice(memberId, url) {
+        voiceReady.set(memberId, { url });
+        const entry = markers.get(memberId);
+        if (entry) { entry.voiceUrl = url; entry.circle.bindPopup('<div style="text-align:center;font-size:.85rem;padding:.2rem">🎙️ صوت آماده پخش است</div>'); }
+        const row = legendRowMap.get(memberId);
+        if (row) {
+            let vmark = row.querySelector('.vmark');
+            if (!vmark) { vmark = document.createElement('span'); vmark.className = 'vmark'; vmark.textContent = '🎙'; row.insertBefore(vmark, row.firstChild); }
+        }
+    }
 
     // «موقعیت من»: تا زمانی که فعال است نقشه روی موقعیت کاربر نگه داشته می‌شود.
     // حالتِ زنده است و مثل باز/بسته بودن پنل در حافظه نمی‌ماند.
@@ -472,8 +649,10 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
                 const circle = L.circleMarker([m.lat, m.lng], {
                     radius: 10, color: m.color, fillColor: m.color, fillOpacity: 0.85, weight: 2
                 }).addTo(map);
-                entry = { circle };
+                entry = { circle, voiceUrl: null };
                 markers.set(m.id, entry);
+                circle.on('click', () => { if (entry.voiceUrl) playMemberVoice(entry.voiceUrl); });
+                circle.bindPopup('<div style="text-align:center;font-size:.85rem;padding:.2rem">🎙️ صوت آماده پخش است</div>');
             }
             entry.circle.setLatLng([m.lat, m.lng]);
         });
@@ -495,7 +674,7 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
 
     // نام‌ها با textContent درج می‌شوند تا ورودی کاربر هرگز به‌عنوان HTML اجرا نشود.
     function renderLegend(members) {
-        LEGEND.textContent = '';
+        LEGEND.textContent = ''; legendRowMap.clear();
         if (!members.length) {
             LEGEND.textContent = 'هنوز کسی موقعیتش را ارسال نکرده است';
             return;
@@ -524,6 +703,7 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
             }
 
             LEGEND.append(row);
+            legendRowMap.set(m.id, row);
         });
     }
 
