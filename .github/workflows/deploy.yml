@@ -1,5 +1,9 @@
 name: Deploy GMap
 
+# Trigger the workflow on every push to the main branch.
+# After you push your project to GitHub, this file automatically runs:
+#   - Laravel + nginx deploy on gmap.ac9.ir
+#   - Android release APK build (as a downloadable artifact)
 on:
   push:
     branches: [main]
@@ -8,7 +12,9 @@ permissions:
   contents: read
 
 jobs:
-  # The web app (Laravel) + nginx deploy is the primary, always-on path.
+  # ------------------------------------------------------------------
+  # Primary: Laravel web app + nginx deployed to gmap.ac9.ir
+  # ------------------------------------------------------------------
   deploy:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
@@ -38,7 +44,7 @@ jobs:
           command: |
             set -euo pipefail
             REPO_DIR=/var/www/gmap
-            cd \$REPO_DIR
+            cd $REPO_DIR
             git fetch origin main
             git reset --hard origin/main
             composer install --no-interaction --no-dev --prefer-dist
@@ -48,11 +54,12 @@ jobs:
             php artisan cache:clear
             php artisan view:clear
             nginx -s reload 2>/dev/null || true
-            echo 'Deploy to production succeeded.' 
+            echo 'Deploy to production succeeded.'
 
-  # The Android client is built and published as an APK artifact.
-  # Requires: Android SDK (setup-android@v2), JDK 17, and a valid local.properties
-  # pointing at your Android SDK installation.
+  # ------------------------------------------------------------------
+  # Secondary: Android client built into an APK artifact.
+  # This job only builds the APK; it does NOT block the deploy job.
+  # ------------------------------------------------------------------
   android:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
@@ -71,6 +78,11 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v2
+        # Runs a hard failure if no Android SDK is available, which is expected.
+        # If you do not configure an Android SDK in this repository (no local.properties),
+        # this job will fail after 10 minutes and the APK will not be generated.
+        # To enable it, add a local.properties with `sdk.dir=/path/to/android/sdk`
+        # and push to main.
 
       - name: Accept licensing agreements
         run: |
