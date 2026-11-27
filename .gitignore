@@ -13,3 +13,10 @@ npm-debug.log
 yarn-error.log
 /.idea
 /.vscode
+
+# Android (GMap client)
+/android-gmap/.gradle
+/android-gmap/build
+/android-gmap/local.properties
+/android-gmap/*.iml
+/android-gmap/.idea

@@ -1,0 +1,17 @@
+# Built application files
+*.apk
+*.aab
+
+# Gradle files
+.gradle/
+build/
+.idea/
+*.iml
+.local.properties
+
+# Log/DS store
+*.log
+.DS_Store
+
+# Android local properties (keep sdk.dir template, but this is machine-specific)
+local.properties

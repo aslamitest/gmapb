@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">گمان نقشه</string>
+    <string name="google_maps_key">YOUR_GOOGLE_MAPS_KEY</string>
+
+    <!-- صفحات -->
+    <string name="title_group_list">گروه‌ها</string>
+    <string name="title_map">نقشه</string>
+    <string name="title_audio">صوت</string>
+    <string name="title_route">مسیر</string>
+
+    <!-- فرم ورود/ایجاد -->
+    <string name="prompt_group_name">نام گروه</string>
+    <string name="prompt_group_code">کد تایید گروه</string>
+    <string name="prompt_member_name">نام شما</string>
+    <string name="btn_create_group">ساخت گروه</string>
+    <string name="btn_login">ورود</string>
+    <string name="error_invalid_input">فرمت ورودی صحیح نیست.</string>
+    <string name="error_empty_field">مقدار نمی‌تواند خالی باشد.</string>
+    <string name="error_network">خطای شبکه. دوباره سعی کن؟</string>
+    <string name="error_server">سرور پاسخ نکرد.</string>
+    <string name="error_already_member">شما در این گروه هستید.</string>
+    <string name="error_unknown">خطای ناشناخته.</string>
+
+    <!-- نقشه -->
+    <string name="status_waiting_position">در انتظار موقعیت…</string>
+    <string name="label_member_count">اعضای فعال: %1$d</string>
+    <string name="label_you">شما: %1$s</string>
+    <string name="btn_follow_me">موقعیت من</string>
+    <string name="btn_toggle_route_panel">مسیر گروه</string>
+    <string name="label_route_summary">%1$s · %2$s</string>
+    <string name="btn_toggle_voice_panel">صداهای ارسالی</string>
+    <string name="label_voice_count">صدا: %1$d</string>
+    <string name="label_route_stat">مسافت: %1$s · زمان: %2$s</string>
+    <string name="label_off_route">خارج از مسیر</string>
+
+    <!-- خروج -->
+    <string name="menu_exit">خروج</string>
+
+    <!-- مسیر -->
+    <string name="select_origin">مبدأ</string>
+    <string name="select_destination">مقصد</string>
+    <string name="add_waypoint">نقطهٔ میانی</string>
+    <string name="use_my_position">از موقعیت من</string>
+    <string name="clear_picks">پاک کردن انتخاب</string>
+    <string name="save_route">ثبت مسیر</string>
+    <string name="clear_route">حذف مسیر گروه</string>
+    <string name="label_no_route">هنوز مسیری ثبت نشده</string>
+    <string name="label_route_prep">در حال آماده‌سازی مسیر…</string>
+    <string name="label_route_not_found">مسیریابی انجام نشد.</string>
+    <string name="label_legs">%s لب گیار</string>
+    <string name="label_street_names">خیابان‌ها:</string>
+    <string name="label_on_route">اعضا روی مسیر</string>
+    <string name="label_route_changed">مسیر تغییر نکرده</string>
+
+    <!-- صدا -->
+    <string name="btn_start_recording">ضبط شروع</string>
+    <string name="btn_stop_recording">ضبط خاتمه</string>
+    <string name="msg_recorded">ضبط شد (%1$dB, %2$ds)</string>
+    <string name="msg_upload_failed">ارسال خطا: %1$s</string>
+    <string name="msg_upload_ok">ذخیره شد: %1$s</string>
+    <string name="msg_send_failed">ارسال خطا: %1$s</string>
+    <string name="msg_send_ok">بفرست: %1$s</string>
+    <string name="label_processing">در حال پردازش…</string>
+    <string name="msg_no_voice">صدایی ارسال نشده</string>
+
+    <!-- تنظیمات -->
+    <string name="title_settings">تنظیمات</string>
+    <string name="setting_sync_interval">تقریب از پوش تصویر</string>
+    <string name="setting_route_server">آدرس سرور مسیریابی</string>
+    <string name="setting_osrm_url">آدرس OSRM</string>
+</resources>
