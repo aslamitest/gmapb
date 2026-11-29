@@ -1,9 +1,5 @@
-name: Deploy GMap
+name: Build Android APK
 
-# Trigger the workflow on every push to the main branch.
-# After you push your project to GitHub, this file automatically runs:
-#   - Laravel + nginx deploy on gmap.ac9.ir
-#   - Android release APK build (as a downloadable artifact)
 on:
   push:
     branches: [main]
@@ -12,76 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  # ------------------------------------------------------------------
-  # Primary: Laravel web app + nginx deployed to gmap.ac9.ir
-  # ------------------------------------------------------------------
-  deploy:
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          coverage: none
-
-      - name: Install PHP dependencies
-        working-directory: backend
-        run: composer install --no-interaction --no-progress --prefer-dist --no-dev
-
-      - name: Check deploy secrets
-        env:
-          SERVER_HOST: ${{ secrets.SERVER_HOST }}
-          SERVER_USER: ${{ secrets.SERVER_USER }}
-          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
-          REPOSITORY: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          echo "repository=$REPOSITORY sha=$SHA"
-          echo "host_set=$([ -n "$SERVER_HOST" ] && echo true || echo false) user_set=$([ -n "$SERVER_USER" ] && echo true || echo false) key_set=$([ -n "$SERVER_SSH_KEY" ] && echo true || echo false)"
-          missing=0
-          for name in SERVER_HOST SERVER_USER SERVER_SSH_KEY; do
-            if [ -z "${!name}" ]; then
-              echo "::error::$name is empty or missing - add it in Settings > Secrets and variables > Actions"
-              missing=1
-            fi
-          done
-          [ "$missing" -eq 0 ]
-
-      - name: Deploy to server
-        uses: garygrossgarten/github-action-ssh@release
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          privateKey: ${{ secrets.SERVER_SSH_KEY }}
-          command: |
-            set -euo pipefail
-            REPO_DIR=/var/www/gmap
-            cd $REPO_DIR
-            git fetch origin main
-            git reset --hard origin/main
-            cd backend
-            composer install --no-interaction --no-dev --prefer-dist
-            php artisan key:generate --force
-            php artisan migrate --force
-            php artisan config:clear
-            php artisan cache:clear
-            php artisan view:clear
-            nginx -s reload 2>/dev/null || true
-            echo 'Deploy to production succeeded.'
-
-  # ------------------------------------------------------------------
-  # Secondary: Android client built into an APK artifact.
-  # This job only builds the APK; it does NOT block the deploy job.
-  # ------------------------------------------------------------------
   android:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    needs: [deploy]
 
     steps:
       - name: Checkout code
@@ -96,30 +24,20 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v2
-        # Runs a hard failure if no Android SDK is available, which is expected.
-        # If you do not configure an Android SDK in this repository (no local.properties),
-        # this job will fail after 10 minutes and the APK will not be generated.
-        # To enable it, add a local.properties with `sdk.dir=/path/to/android/sdk`
-        # and push to main.
 
       - name: Accept licensing agreements
-        run: |
-          yes | sdkmanager --licenses > /dev/null
+        run: yes | sdkmanager --licenses > /dev/null
 
       - name: Grant gradlew permission
         run: chmod +x android-gmap/gradlew
 
       - name: Build release APK
-        run: |
-          cd android-gmap
-          ./gradlew assembleRelease --no-daemon --console=plain
+        working-directory: android-gmap
+        run: ./gradlew assembleRelease --no-daemon --console=plain
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: gmap-release-apk
-          path: android-gmap/app/build/outputs/apk/release/app-release.apk
+          path: android-gmap/app/build/outputs/apk/release/*.apk
           retention-days: 30
-
-      - name: Notify Android build
-        run: echo "Android build succeeded."
