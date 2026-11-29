@@ -33,10 +33,6 @@ jobs:
         working-directory: backend
         run: composer install --no-interaction --no-progress --prefer-dist --no-dev
 
-      - name: Run migrations
-        working-directory: backend
-        run: php artisan migrate --force
-
       - name: Deploy to server
         uses: garygrossgarten/github-action-ssh@release
         with:
