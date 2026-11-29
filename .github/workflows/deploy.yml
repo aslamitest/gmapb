@@ -33,6 +33,21 @@ jobs:
         working-directory: backend
         run: composer install --no-interaction --no-progress --prefer-dist --no-dev
 
+      - name: Check deploy secrets
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: |
+          missing=0
+          for name in SERVER_HOST SERVER_USER SERVER_SSH_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty or missing - add it in Settings > Secrets and variables > Actions"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
+
       - name: Deploy to server
         uses: garygrossgarten/github-action-ssh@release
         with:
