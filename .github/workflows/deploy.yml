@@ -23,7 +23,13 @@ jobs:
           cache: gradle
 
       - name: Accept licensing agreements
-        run: yes | sdkmanager --licenses > /dev/null
+        run: |
+          for sdkmanager in /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager; do
+            if [ -x "$sdkmanager" ]; then
+              yes | "$sdkmanager" --licenses > /dev/null
+              break
+            fi
+          done
 
       - name: Grant gradlew permission
         run: chmod +x android-gmap/gradlew
