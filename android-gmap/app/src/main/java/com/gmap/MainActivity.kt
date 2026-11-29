@@ -1,54 +1,134 @@
 package com.gmap
 
-import android.content.Intent
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.os.Bundle
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
+    private lateinit var webView: WebView
+    private var pendingGeoOrigin: String? = null
+    private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+    private var pendingWebPermission: PermissionRequest? = null
+
+    private val appPermissions = arrayOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        Manifest.permission.RECORD_AUDIO,
+    )
+    private val PERM_REQUEST = 1001
+
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        webView = WebView(this)
+        setContentView(webView)
 
-        val groupName = findViewById<EditText>(R.id.input_group_name)
-        val groupCode = findViewById<EditText>(R.id.input_group_code)
-        val memberName = findViewById<EditText>(R.id.input_member_name)
-        val btnCreate = findViewById<Button>(R.id.btn_create_group)
-        val btnLogin = findViewById<Button>(R.id.btn_login)
+        val settings = webView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.setGeolocationEnabled(true)
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        settings.userAgentString = settings.userAgentString + " GMapApp/1.0"
 
-        btnCreate.setOnClickListener {
-            val g = groupName.text.toString().trim()
-            val c = groupCode.text.toString().trim()
-            val m = memberName.text.toString().trim()
-            if (g.isBlank() || c.isBlank() || m.isBlank()) {
-                val tv = findViewById<TextView>(R.id.error_message)
-                tv.text = getString(R.string.error_empty_field)
-                return@setOnClickListener
+        webView.webViewClient = WebViewClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String,
+                callback: GeolocationPermissions.Callback
+            ) {
+                if (hasLocationPermission()) {
+                    callback.invoke(origin, true, false)
+                } else {
+                    pendingGeoOrigin = origin
+                    pendingGeoCallback = callback
+                    requestAppPermissions()
+                }
             }
-            val intent = Intent(this, GroupListActivity::class.java).apply {
-                putExtra("group_code", c)
-                putExtra("member_name", m)
+
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    if (wantsAudio && !hasAudioPermission()) {
+                        pendingWebPermission = request
+                        requestAppPermissions()
+                    } else {
+                        val grants = request.resources.filter {
+                            it == PermissionRequest.RESOURCE_AUDIO_CAPTURE ||
+                                it == PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                        }.toTypedArray()
+                        if (grants.isNotEmpty()) request.grant(grants) else request.deny()
+                    }
+                }
             }
-            startActivity(intent)
         }
 
-        btnLogin.setOnClickListener {
-            val g = groupName.text.toString().trim()
-            val c = groupCode.text.toString().trim()
-            val m = memberName.text.toString().trim()
-            if (g.isBlank() || c.isBlank() || m.isBlank()) {
-                val tv = findViewById<TextView>(R.id.error_message)
-                tv.text = getString(R.string.error_empty_field)
-                return@setOnClickListener
-            }
-            val intent = Intent(this, GroupListActivity::class.java).apply {
-                putExtra("group_code", c)
-                putExtra("member_name", m)
-            }
-            startActivity(intent)
+        if (!hasRequiredPermissions()) {
+            requestAppPermissions()
         }
+        webView.loadUrl(getString(R.string.web_app_url))
+    }
+
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasRequiredPermissions(): Boolean = hasLocationPermission() && hasAudioPermission()
+
+    private fun requestAppPermissions() {
+        val missing = appPermissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), PERM_REQUEST)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PERM_REQUEST) return
+
+        pendingGeoCallback?.let { cb ->
+            val origin = pendingGeoOrigin
+            if (origin != null) cb.invoke(origin, hasLocationPermission(), false)
+        }
+        pendingGeoCallback = null
+        pendingGeoOrigin = null
+
+        pendingWebPermission?.let { req ->
+            val grants = req.resources.filter {
+                (it == PermissionRequest.RESOURCE_AUDIO_CAPTURE && hasAudioPermission()) ||
+                    it == PermissionRequest.RESOURCE_VIDEO_CAPTURE
+            }.toTypedArray()
+            if (grants.isNotEmpty()) req.grant(grants) else req.deny()
+        }
+        pendingWebPermission = null
+    }
+
+    override fun onBackPressed() {
+        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        webView.destroy()
+        super.onDestroy()
     }
 }

@@ -2,9 +2,9 @@
    Strategy: static assets cache-first, pages network-first with offline fallback, and
    OpenStreetMap tiles cache-first with a bounded LRU so the area a member already looked
    at still paints when their connection drops.
-   The /sync and /route endpoints are never cached — live positions and route revisions
-   must always come from the network. */
-const VERSION = 'gmap-v2';
+   The /sync, /route and /audio endpoints are never cached — live positions, route revisions
+   and new voice messages must always come from the network. */
+const VERSION = 'gmap-v3';
 const TILES = VERSION + '-tiles';
 const TILE_MAX = 900;
 const SHELL = [
@@ -51,7 +51,7 @@ self.addEventListener('fetch', (e) => {
     }
 
     if (url.origin !== self.location.origin) return;
-    if (url.pathname.includes('/sync') || url.pathname.includes('/route')) return;
+    if (url.pathname.includes('/sync') || url.pathname.includes('/route') || url.pathname.includes('/audio')) return;
 
     const accept = req.headers.get('Accept') || '';
     if (req.mode === 'navigate' || accept.includes('text/html')) {

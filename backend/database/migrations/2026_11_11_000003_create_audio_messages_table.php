@@ -11,7 +11,7 @@ class CreateAudioMessagesTable extends Migration
         Schema::create('audio_messages', function (Blueprint $table) {
             $table->id();
             $table->foreignId('group_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('member_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('member_id')->constrained('group_members')->cascadeOnDelete();
             $table->string('filename');
             $table->string('path');
             $table->string('mime')->default('audio/webm');

@@ -30,9 +30,11 @@ jobs:
           coverage: none
 
       - name: Install PHP dependencies
+        working-directory: backend
         run: composer install --no-interaction --no-progress --prefer-dist --no-dev
 
       - name: Run migrations
+        working-directory: backend
         run: php artisan migrate --force
 
       - name: Deploy to server
@@ -47,6 +49,7 @@ jobs:
             cd $REPO_DIR
             git fetch origin main
             git reset --hard origin/main
+            cd backend
             composer install --no-interaction --no-dev --prefer-dist
             php artisan key:generate --force
             php artisan migrate --force

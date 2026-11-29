@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AudioMessage;
 use App\Models\Group;
 use App\Models\GroupMember;
 use Illuminate\Http\Request;
@@ -27,9 +28,9 @@ class AudioController extends Controller
             $ext = 'webm';
         }
         $name = 'g' . $group->id . '_m' . $member->id . '_' . time() . '_' . Str::random(6) . '.' . $ext;
-        $path = $file->storeAs('audio', $name); // saves to storage/app/audio/<name>
+        $path = $file->storeAs('audio', $name, 'uploads');
 
-        \App\Models\AudioMessage::create([
+        AudioMessage::create([
             'group_id' => $group->id,
             'member_id' => $member->id,
             'filename' => $name,
@@ -59,7 +60,7 @@ class AudioController extends Controller
         }
 
         $since = $request->query('since');
-        $query = \App\Models\AudioMessage::where('group_id', $group->id)
+        $query = AudioMessage::where('group_id', $group->id)
             ->where('member_id', '!=', $member->id) // فرستنده خودش را نمی‌گیرد
             ->latest();
 
@@ -95,13 +96,13 @@ class AudioController extends Controller
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
-        $rows = \App\Models\AudioMessage::where('group_id', $group->id)
+        $rows = AudioMessage::where('group_id', $group->id)
             ->latest()
             ->limit(50)
             ->get();
 
         return response()->json([
-            'messages' => $rows->map(function ($m) {
+            'messages' => $rows->map(function ($m) use ($group) {
                 return [
                     'id' => $m->id,
                     'member_id' => $m->member_id,
@@ -115,9 +116,7 @@ class AudioController extends Controller
         ]);
     }
     /**
-     * پخش فایل صوتی ذخیره‌شده روی دیسک (storage/app/audio).
-     * از این مسیر به‌جای Storage::url استفاده می‌کنیم تا نیاز به ساخت لینک
-     * public/storage نداشته باشیم و فایل روی هر سرور قابل دسترسی باشد.
+     * پخش فایل صوتی ذخیره‌شده روی دیسک uploads.
      */
     public function serve(Request $request, Group $group, AudioMessage $audio)
     {
@@ -128,10 +127,10 @@ class AudioController extends Controller
         if ($audio->group_id !== $group->id) {
             abort(404);
         }
-        if (!Storage::exists($audio->path)) {
+        if (!Storage::disk('uploads')->exists($audio->path)) {
             abort(404);
         }
-        return response()->file(storage_path('app/' . $audio->path), [
+        return response()->file(Storage::disk('uploads')->path($audio->path), [
             'Content-Type' => $audio->mime ?: 'audio/webm',
             'Content-Disposition' => 'inline',
         ]);

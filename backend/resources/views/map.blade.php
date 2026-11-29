@@ -76,12 +76,12 @@
                               padding:.5rem .65rem; background:transparent; border:0; color:#fff;
                               font-family:inherit; font-size:.85rem; cursor:pointer; text-align:start; }
         #voice-panel-toggle .ttl { font-weight:600; flex:none; }
-        #voice-panel-toggle .count { color:#94a3b8; font-size:.72rem; min-width:0; overflow:hidden; text-overflow:nowrap; margin-inline-start:auto; }
+        #voice-panel-toggle .count { color:#94a3b8; font-size:.72rem; min-width:0; overflow:hidden; text-overflow:ellipsis; margin-inline-start:auto; }
         #voice-panel-toggle .caret { flex:none; width:7px; height:7px; border-right:2px solid #94a3b8;
                                      border-bottom:2px solid #94a3b8; transform:rotate(45deg);
                                      transition:transform .15s ease; margin-inline-start:.2rem; }
         #voice-panel.collapsed #voice-list { display:none; }
-        #voice-panel.collapsed #voice-toggle .caret { transform:rotate(-135deg); }
+        #voice-panel.collapsed #voice-panel-toggle .caret { transform:rotate(-135deg); }
         #voice-list { padding:0 .65rem .5rem; }
         #voice-empty { color:#94a3b8; font-size:.76rem; margin-bottom:.4rem; line-height:1.5; }
         #voice-items .vrow { display:flex; align-items:flex-start; gap:6px; padding:.45rem .4rem;
@@ -149,7 +149,7 @@
 <div id="bar">
     <b>گروه: {{ $group->name }}</b>
     <span class="grow">شما: {{ $member->name }}</span>
-    <span class="pill">اعضای فعال: <span id="count">0</span></span>
+    <span class="pill">تعداد اعضا: <span id="count">0</span></span>
     <form method="POST" action="{{ route('exit', [], false) }}" style="margin:0">
         @csrf
         <button type="submit">خروج</button>
@@ -185,14 +185,14 @@
         <div id="streets"></div>
     </div>
 </div>
-    <div id="voice-panel">
+    <div id="voice-panel" class="collapsed">
         <button type="button" id="voice-panel-toggle" aria-expanded="false" aria-controls="voice-list">
             <span class="ttl">صداهای ارسالی</span>
             <span class="count" id="voice-count">۰</span>
             <span class="caret" aria-hidden="true"></span>
         </button>
         <div id="voice-list">
-            <div class="mut" id="voice-empty">هنوز صدا ایرادی نشده است.</div>
+            <div class="mut" id="voice-empty">هنوز صدایی ارسال نشده است.</div>
             <div id="voice-items"></div>
         </div>
     </div>
@@ -222,7 +222,7 @@
 <form id="exit-form" method="POST" action="{{ route('exit', [], false) }}" hidden>@csrf</form>
 
     <div id="voice-toast" class="voice-toast" role="alert" aria-live="polite" style="visibility:hidden; opacity:0;">
-        <span class="voice-toast-msg">صوت جدید reçu</span>
+        <span class="voice-toast-msg">صوت جدید</span>
         <button id="voice-toast-play" class="voice-toast-btn">پخش</button>
         <button id="voice-toast-dismiss" class="voice-toast-dismiss">✕</button>
     </div>
@@ -354,6 +354,7 @@
                     }).then(function (data) {
                         if (data && data.path) {
                             setStatus('✅ ذخیره شد: ' + data.name);
+                            loadVoiceList();
                         } else {
                             setStatus('❌ خرابی در ذخیره.');
                         }
@@ -409,10 +410,9 @@
         }
         function showVoiceToast(msg) {
             if (!msg || !msg.url) return;
-            pendingMsg = msg;
             const toast = document.getElementById('voice-toast');
             const txt = document.getElementById('voice-toast-msg');
-            const playBtn = document.getElementById('voice-toast-play');
+            let playBtn = document.getElementById('voice-toast-play');
             const dismissBtn = document.getElementById('voice-toast-dismiss');
             if (!toast || !txt || !playBtn || !dismissBtn) return;
             txt.textContent = 'صوت جدید از ' + (msg.member_name || 'یک عضو') + ' — باز کنید';
@@ -439,13 +439,16 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 const messages = Array.isArray(data.messages) ? data.messages : [];
+                let hasNew = false;
                 messages.forEach(function (msg) {
                     showVoiceToast(msg);
                     markMemberVoice(msg.member_id, msg.url);
+                    hasNew = true;
                     if (msg.sent_at && (!lastSeen || msg.sent_at > lastSeen)) {
                         lastSeen = msg.sent_at;
                     }
                 });
+                if (hasNew) loadVoiceList();
             } catch (_) { /* ignore network errors */ }
         }
 
@@ -475,6 +478,7 @@
     let myPos = null;
     let firstFit = true;
     let lastMembers = [];
+    let allMembers = [];
 
     const voiceReady = new Map(); // member_id -> { url }
     function playMemberVoice(url) {
@@ -675,16 +679,18 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
     // نام‌ها با textContent درج می‌شوند تا ورودی کاربر هرگز به‌عنوان HTML اجرا نشود.
     function renderLegend(members) {
         LEGEND.textContent = ''; legendRowMap.clear();
-        if (!members.length) {
-            LEGEND.textContent = 'هنوز کسی موقعیتش را ارسال نکرده است';
+        const list = (allMembers && allMembers.length) ? allMembers : members.map(m => ({ ...m, active: true }));
+        if (!list.length) {
+            LEGEND.textContent = 'هنوز عضوی در گروه نیست';
             return;
         }
         if (placements.size) {
-            members = members.slice().sort((a, b) => alongOf(a) - alongOf(b));
+            list.sort((a, b) => alongOf(a) - alongOf(b));
         }
-        members.forEach(m => {
+        list.forEach(m => {
             const row = document.createElement('div');
             row.className = 'row';
+            if (!m.active) row.style.opacity = '.5';
             const dotEl = document.createElement('span');
             dotEl.className = 'dot';
             dotEl.style.background = m.color;
@@ -693,12 +699,17 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
             row.append(dotEl, name);
 
             const at = placements.get(m.id);
-            if (at) {
+            if (m.active && at) {
                 const meta = document.createElement('span');
                 meta.className = 'meta' + (at.offset > OFF_ROUTE_M ? ' off' : '');
                 meta.textContent = at.offset > OFF_ROUTE_M
                     ? 'خارج از مسیر'
                     : faNum(at.along / 1000, 1) + ' از ' + faNum(routeIndex.total / 1000, 1) + ' کیلومتر';
+                row.append(meta);
+            } else if (!m.active) {
+                const meta = document.createElement('span');
+                meta.className = 'meta';
+                meta.textContent = 'غیرفعال';
                 row.append(meta);
             }
 
@@ -1239,12 +1250,13 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
                 throw new Error('HTTP ' + res.status);
             }
             const data = await res.json();
+            allMembers = Array.isArray(data.all_members) ? data.all_members : [];
             render(data.members);
 
             lsSet(POS_KEY, myPos);
             lsDel(OUTBOX_KEY);
             lastOkAt = Date.now();
-            COUNT.textContent = data.active_count;
+            COUNT.textContent = data.member_count ?? data.active_count;
             markStale(false);
 
             renderRouteInfo(data.route);

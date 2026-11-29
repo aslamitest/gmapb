@@ -75,7 +75,7 @@ class AudioMessageTest extends TestCase
 
     public function test_member_can_upload_audio_for_their_group()
     {
-        Storage::fake('local');
+        Storage::fake('uploads');
 
         $group = $this->group();
         $member = $this->member($group, 'سارا');
@@ -87,7 +87,7 @@ class AudioMessageTest extends TestCase
         $response->assertStatus(201)->assertJsonStructure(['name', 'path', 'url', 'mime']);
         $name = $response->json('name');
 
-        Storage::disk('local')->assertExists('audio/' . $name);
+        Storage::disk('uploads')->assertExists('audio/' . $name);
         $this->assertDatabaseHas('audio_messages', [
             'group_id' => $group->id,
             'member_id' => $member->id,
@@ -150,7 +150,7 @@ class AudioMessageTest extends TestCase
 
         $name = 'test-' . uniqid('', true) . '.webm';
         $path = 'audio/' . $name;
-        Storage::disk('local')->put($path, 'fake-audio');
+        Storage::disk('uploads')->put($path, 'fake-audio');
 
         $message = AudioMessage::create([
             'group_id' => $group->id,
@@ -170,7 +170,7 @@ class AudioMessageTest extends TestCase
             $this->as($stranger)->get(route('group.audio.serve', [$group, $message], false))
                 ->assertStatus(404);
         } finally {
-            Storage::disk('local')->delete($path);
+            Storage::disk('uploads')->delete($path);
         }
     }
 

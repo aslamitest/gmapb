@@ -36,13 +36,20 @@ class MapController extends Controller
         $member->forceFill(['last_seen_at' => now()])->save();
 
         $cutoff = now()->subSeconds(20);
-        $active = GroupMember::where('group_id', $group->id)
-            ->where('last_seen_at', '>=', $cutoff)
-            ->get(['id', 'name', 'color', 'lat', 'lng']);
+        $all = GroupMember::where('group_id', $group->id)
+            ->get(['id', 'name', 'color', 'lat', 'lng', 'last_seen_at']);
+        $active = $all->filter(fn($m) => $m->last_seen_at && $m->last_seen_at >= $cutoff);
 
         return response()->json([
             'members' => $active->whereNotNull('lat')->values(),
+            'all_members' => $all->map(fn($m) => [
+                'id' => $m->id,
+                'name' => $m->name,
+                'color' => $m->color,
+                'active' => $m->last_seen_at && $m->last_seen_at >= $cutoff,
+            ])->values(),
             'active_count' => $active->count(),
+            'member_count' => $all->count(),
             'self' => ['id' => $member->id, 'name' => $member->name],
             // فقط شناسه‌ی نسخه و خلاصه‌ی مسیر؛ هندسه در یک درخواست جدا و شرطی (۳۰۴) گرفته می‌شود.
             'route' => $this->routeDescriptor($group),

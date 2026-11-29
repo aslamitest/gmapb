@@ -14,4 +14,9 @@ class AudioMessage extends Model
         'size' => 'integer',
         'sent_at' => 'datetime',
     ];
+
+    public function member()
+    {
+        return $this->belongsTo(GroupMember::class);
+    }
 }
