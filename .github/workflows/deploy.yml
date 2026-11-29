@@ -38,7 +38,11 @@ jobs:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
+          echo "repository=$REPOSITORY sha=$SHA"
+          echo "host_set=$([ -n "$SERVER_HOST" ] && echo true || echo false) user_set=$([ -n "$SERVER_USER" ] && echo true || echo false) key_set=$([ -n "$SERVER_SSH_KEY" ] && echo true || echo false)"
           missing=0
           for name in SERVER_HOST SERVER_USER SERVER_SSH_KEY; do
             if [ -z "${!name}" ]; then
