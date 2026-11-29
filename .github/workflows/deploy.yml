@@ -34,13 +34,13 @@ jobs:
       - name: Grant gradlew permission
         run: chmod +x android-gmap/gradlew
 
-      - name: Build release APK
+      - name: Build debug APK
         working-directory: android-gmap
-        run: ./gradlew assembleRelease --no-daemon --console=plain
+        run: ./gradlew assembleDebug --no-daemon --console=plain
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: gmap-release-apk
-          path: android-gmap/app/build/outputs/apk/release/*.apk
+          name: gmap-debug-apk
+          path: android-gmap/app/build/outputs/apk/debug/*.apk
           retention-days: 30
