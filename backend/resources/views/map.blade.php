@@ -7,26 +7,50 @@
     <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
     <style>
         html, body { margin:0; height:100%; font-family:system-ui, sans-serif; }
-        #bar { position:fixed; top:0; right:0; left:0; height:52px; z-index:1000; display:flex; align-items:center;
-               gap:1rem; padding:0 1rem; background:#0f172a; color:#e2e8f0; box-sizing:border-box; }
-        #bar .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        #bar b { font-size:1.05rem; }
-        #bar .pill { background:#1e293b; border:1px solid #334155; border-radius:999px; padding:.25rem .7rem; font-size:.85rem; white-space:nowrap; }
-        #bar button { background:#7f1d1d; color:#fff; border:0; border-radius:8px; padding:.45rem .9rem; cursor:pointer; font-size:.9rem; }
-        #map { position:absolute; top:52px; bottom:0; left:0; right:0; }
-        #status { position:fixed; bottom:54px; left:10px; z-index:1000; background:rgba(15,23,42,.85); color:#cbd5e1;
+        #map { position:absolute; top:0; bottom:0; left:0; right:0; }
+        #menu-btn { position:fixed; bottom:24px; right:16px; z-index:1100; width:56px; height:56px; border-radius:50%;
+                    background:radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 75%); border:1px solid #475569;
+                    color:#e2e8f0; cursor:pointer; display:flex; align-items:center; justify-content:center;
+                    box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08); }
+        #menu-btn:hover { filter:brightness(1.15); }
+        #menu-btn .bars { display:flex; flex-direction:column; gap:4px; }
+        #menu-btn .bars span { display:block; width:22px; height:2px; background:currentColor; border-radius:2px; }
+        #quick-play { position:fixed; bottom:90px; right:19px; z-index:1100; width:42px; height:42px; border-radius:50%;
+                      background:#ef4444; color:#fff; border:0; cursor:pointer; font-size:16px;
+                      display:flex; align-items:center; justify-content:center;
+                      box-shadow:0 4px 14px rgba(0,0,0,.45); }
+        #quick-play:disabled { opacity:.45; cursor:default; }
+        #quick-play:not(:disabled):active { background:#dc2626; }
+        #drawer-backdrop { position:fixed; inset:0; z-index:1150; background:rgba(0,0,0,.45);
+                           opacity:0; visibility:hidden; transition:opacity .25s ease, visibility .25s ease; }
+        #drawer-backdrop.show { opacity:1; visibility:visible; }
+        #drawer { position:fixed; top:0; right:0; bottom:0; width:min(92vw, 360px); box-sizing:border-box; z-index:1200;
+                  background:#0f172a; border-left:1px solid #334155; color:#e2e8f0; padding:1rem;
+                  display:flex; flex-direction:column; gap:1rem; overflow-y:auto;
+                  transform:translateX(100%); transition:transform .25s ease; }
+        #drawer.open { transform:translateX(0); }
+        .drawer-head { display:flex; align-items:center; gap:.5rem; }
+        .drawer-head b { flex:1; min-width:0; font-size:1.05rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        #drawer-close { background:transparent; border:1px solid #334155; color:#cbd5e1; border-radius:8px;
+                        cursor:pointer; padding:.25rem .55rem; font-size:1rem; font-family:inherit; }
+        .drawer-info { display:flex; flex-direction:column; gap:.35rem; font-size:.85rem; color:#cbd5e1; }
+        .drawer-info .pill { background:#1e293b; border:1px solid #334155; border-radius:999px;
+                             padding:.25rem .7rem; font-size:.85rem; width:max-content; }
+        .drawer-exit { background:#7f1d1d; color:#fff; border:0; border-radius:8px; padding:.5rem .9rem;
+                       cursor:pointer; font-size:.9rem; font-family:inherit; width:100%; }
+        .drawer-title { margin:0; font-size:.85rem; color:#94a3b8; font-weight:600; }
+        #status { position:fixed; bottom:10px; left:10px; z-index:1000; background:rgba(15,23,42,.85); color:#cbd5e1;
                   padding:.35rem .7rem; border-radius:8px; font-size:.8rem; }
         /* «موقعیت من»: نقشه را روی موقعیت کاربر قفل می‌کند. پایینِ چپ، زیر چیپ وضعیت. */
-        #follow { position:fixed; bottom:10px; left:10px; z-index:1000; display:flex; align-items:center; gap:.45rem;
-                  background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:999px; padding:.4rem .7rem;
-                  color:#e2e8f0; font-family:inherit; font-size:.8rem; cursor:pointer; }
+        #follow { display:flex; align-items:center; gap:.45rem; width:100%; box-sizing:border-box;
+                  background:#1e293b; border:1px solid #475569; border-radius:999px; padding:.55rem .8rem;
+                  color:#e2e8f0; font-family:inherit; font-size:.85rem; cursor:pointer; }
         #follow .ic { width:11px; height:11px; border-radius:50%; border:2px solid #94a3b8; flex:none; }
         #follow.on { background:#2563eb; border-color:#2563eb; color:#fff; }
         #follow.on .ic { background:#fff; border-color:#fff; }
         /* فهرست اعضا: پایینِ راست نقشه، نام هر عضو با دایره‌ی هم‌رنگ دایره‌اش روی نقشه */
-        #legend { position:fixed; bottom:32px; right:14px; z-index:900; width:210px; max-height:38vh;
-                  box-sizing:border-box; background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:12px;
-                  padding:.5rem .65rem; color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); font-size:.85rem; }
+        #legend { width:100%; box-sizing:border-box; background:#1e293b; border:1px solid #475569; border-radius:12px;
+                  padding:.5rem .65rem; color:#fff; font-size:.85rem; }
         #legend .row { display:flex; align-items:center; gap:8px; padding:3px 0; }
         #legend .dot { width:12px; height:12px; border-radius:50%; flex:none; }
         #legend .row span:nth-child(2) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -36,9 +60,10 @@
         #legend .row .vmark { flex:none; width:18px; height:18px; border-radius:50%; background:#ef4444;
                               display:flex; align-items:center; justify-content:center; font-size:11px; color:#fff; }
         /* پنل مسیر: بالایِ راست، همان استایل پنل اعضا؛ سرآیند آن یک دکمه‌ی باز/بسته است */
-        #route { position:fixed; top:64px; right:14px; z-index:900; width:200px; box-sizing:border-box;
-                 background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:12px;
-                 color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); font-size:.85rem; overflow:hidden; }
+        #side-panels { display:flex; flex-direction:column; gap:8px; }
+        #route { width:100%; box-sizing:border-box;
+                 background:#1e293b; border:1px solid #475569; border-radius:12px;
+                 color:#fff; font-size:.85rem; overflow:hidden; }
         #route-toggle { display:flex; align-items:center; gap:.4rem; width:100%; box-sizing:border-box;
                         padding:.5rem .65rem; background:transparent; border:0; color:#fff;
                         font-family:inherit; font-size:.85rem; cursor:pointer; text-align:start; }
@@ -69,12 +94,22 @@
         #streets .strow .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         #streets .strow .ds { margin-inline-start:auto; color:#94a3b8; font-size:.72rem; white-space:nowrap; }
         /* پنل صداهای ارسالی گروه: بالای راست، زیر مسیر گروه */
-        #voice-panel { position:fixed; top:158px; right:14px; z-index:900; width:220px; box-sizing:border-box;
-                       background:rgba(15,23,42,.9); border:1px solid #475569; border-radius:12px;
-                       color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); font-size:.85rem; overflow:hidden; }
-        #voice-panel-toggle { display:flex; align-items:center; gap:.4rem; width:100%; box-sizing:border-box;
+        #voice-panel { width:100%; box-sizing:border-box;
+                       background:#1e293b; border:1px solid #475569; border-radius:12px;
+                       color:#fff; font-size:.85rem; overflow:hidden; }
+        .voice-head { display:flex; align-items:center; gap:.25rem; box-sizing:border-box; }
+        #voice-panel-toggle { display:flex; align-items:center; gap:.4rem; flex:1; min-width:0; box-sizing:border-box;
                               padding:.5rem .65rem; background:transparent; border:0; color:#fff;
                               font-family:inherit; font-size:.85rem; cursor:pointer; text-align:start; }
+        #voice-autoplay { flex:none; border:1px solid #334155; background:#1e293b; color:#cbd5e1;
+                          border-radius:999px; padding:.25rem .5rem; font-size:.7rem; font-family:inherit;
+                          cursor:pointer; white-space:nowrap; }
+        #voice-autoplay.on { background:#166534; border-color:#22c55e; color:#fff; }
+        #voice-latest-play { flex:none; width:26px; height:26px; border-radius:50%; background:#ef4444;
+                             color:#fff; border:0; cursor:pointer; font-size:12px; display:flex;
+                             align-items:center; justify-content:center; margin-inline-end:.4rem; }
+        #voice-latest-play:disabled { opacity:.45; cursor:default; }
+        #voice-latest-play:not(:disabled):active { background:#dc2626; }
         #voice-panel-toggle .ttl { font-weight:600; flex:none; }
         #voice-panel-toggle .count { color:#94a3b8; font-size:.72rem; min-width:0; overflow:hidden; text-overflow:ellipsis; margin-inline-start:auto; }
         #voice-panel-toggle .caret { flex:none; width:7px; height:7px; border-right:2px solid #94a3b8;
@@ -95,8 +130,13 @@
                               color:#fff; border:none; cursor:pointer; font-size:14px; display:flex;
                               align-items:center; justify-content:center; }
         #voice-items .vplay:active { background:#dc2626; }
+        #voice-items .vdel { flex:none; width:26px; height:26px; border-radius:50%; background:#334155;
+                             color:#cbd5e1; border:0; cursor:pointer; font-size:13px; display:flex;
+                             align-items:center; justify-content:center; }
+        #voice-items .vdel:hover { background:#7f1d1d; color:#fff; }
+        #voice-items .vdel:disabled { opacity:.45; cursor:default; }
 /* دکمه قطب نما: بالا سمت چپ نقشه، کمی به راسترفته تا از روی دکمه‌های زوم نقشه نگذارد. */
-        #north { position:fixed; top:64px; left:70px; z-index:1000; display:flex; align-items:center; justify-content:center;
+        #north { position:fixed; top:14px; left:64px; z-index:1000; display:flex; align-items:center; justify-content:center;
                   background:radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 75%); border:1px solid #475569;
                   border-radius:999px; width:56px; height:56px; cursor:pointer; color:#e2e8f0;
                   box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08); }
@@ -128,10 +168,12 @@
         #mic-btn { position:fixed; bottom:24px; left:50%; z-index:1000; display:flex; align-items:center; justify-content:center;
                   transform:translateX(-50%); background:radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 75%); border:1px solid #475569;
                   border-radius:999px; width:56px; height:56px; cursor:pointer; color:#e2e8f0;
-                  box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08); }
+                  box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+                  transition:transform .15s ease, background .15s ease, box-shadow .15s ease; }
         #mic-btn .ic { width:22px; height:22px; display:flex; align-items:center; justify-content:center; }
         #mic-btn:hover { filter:brightness(1.15); }
-        #mic-btn.on { background:#dc2626; border-color:#ef4444; box-shadow:0 0 0 6px rgba(239,68,68,.3); }
+        #mic-btn.on { background:#dc2626; border-color:#ef4444; box-shadow:0 0 0 6px rgba(239,68,68,.3);
+                      transform:translateX(-50%) scale(2.5); z-index:1300; }
         /* نوتیفیکیشن صوت جدید */
         #voice-toast { position:fixed; bottom:110px; left:50%; z-index:2000; transform:translateX(-50%) translateY(120px);
                       visibility:hidden; display:flex; align-items:center; gap:.5rem; background:#1f2937; border:1px solid #374151;
@@ -146,16 +188,26 @@
     @include("partials.pwa-head")
 </head>
 <body>
-<div id="bar">
-    <b>گروه: {{ $group->name }}</b>
-    <span class="grow">شما: {{ $member->name }}</span>
-    <span class="pill">تعداد اعضا: <span id="count">0</span></span>
+<div id="map"></div>
+<button type="button" id="menu-btn" aria-expanded="false" aria-controls="drawer" title="منو">
+    <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+<button type="button" id="quick-play" title="پخش آخرین صوت" aria-label="پخش آخرین صوت" disabled>▶</button>
+<div id="drawer-backdrop"></div>
+<aside id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+        <b>گروه: {{ $group->name }}</b>
+        <button type="button" id="drawer-close" aria-label="بستن منو">✕</button>
+    </div>
+    <div class="drawer-info">
+        <span>شما: {{ $member->name }}</span>
+        <span class="pill">تعداد اعضا: <span id="count">0</span></span>
+    </div>
     <form method="POST" action="{{ route('exit', [], false) }}" style="margin:0">
         @csrf
-        <button type="submit">خروج</button>
+        <button type="submit" class="drawer-exit">خروج</button>
     </form>
-</div>
-<div id="map"></div>
+<div id="side-panels">
 <div id="route">
     <button type="button" id="route-toggle" aria-expanded="true" aria-controls="route-body">
         <span class="ttl">مسیر گروه</span>
@@ -186,17 +238,32 @@
     </div>
 </div>
     <div id="voice-panel" class="collapsed">
-        <button type="button" id="voice-panel-toggle" aria-expanded="false" aria-controls="voice-list">
-            <span class="ttl">صداهای ارسالی</span>
-            <span class="count" id="voice-count">۰</span>
-            <span class="caret" aria-hidden="true"></span>
-        </button>
+        <div class="voice-head">
+            <button type="button" id="voice-panel-toggle" aria-expanded="false" aria-controls="voice-list">
+                <span class="ttl">صداهای ارسالی</span>
+                <span class="count" id="voice-count">۰</span>
+                <span class="caret" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="voice-autoplay" aria-pressed="true" title="پخش خودکار صوت‌های جدید">خودکار</button>
+            <button type="button" id="voice-latest-play" title="پخش آخرین صوت" aria-label="پخش آخرین صوت" disabled>▶</button>
+        </div>
         <div id="voice-list">
             <div class="mut" id="voice-empty">هنوز صدایی ارسال نشده است.</div>
             <div id="voice-items"></div>
         </div>
     </div>
-<div id="legend"></div>
+</div>
+    <section>
+        <h3 class="drawer-title">لیست اعضای گروه</h3>
+        <div id="legend"></div>
+    </section>
+    <section>
+        <h3 class="drawer-title">موقعیت من</h3>
+        <button type="button" id="follow" aria-pressed="false">
+            <span class="ic" aria-hidden="true"></span><span class="lb"> موقعیت من</span>
+        </button>
+    </section>
+</aside>
 <div id="status">در حال انتظار برای موقعیت مکانی…</div>
 <button type="button" id="north" aria-pressed="false" title="اصلاح زاویه نقشه">
     <span class="ic" aria-hidden="true">
@@ -215,9 +282,6 @@
         </svg>
     </span>
 </button>
-<button type="button" id="follow" aria-pressed="false">
-    <span class="ic" aria-hidden="true"></span><span class="lb"> موقعیت من</span>
-</button>
 
 <form id="exit-form" method="POST" action="{{ route('exit', [], false) }}" hidden>@csrf</form>
 
@@ -235,6 +299,20 @@
     const ROUTE_STREETS_URL = @json(route('group.route.streets', $group, false));
     const ROUTE_CLEAR_URL = @json(route('group.route.clear', $group, false));
     const CSRF = document.querySelector('#exit-form input[name="_token"]').value;
+    const MENU_BTN = document.getElementById('menu-btn');
+    const DRAWER = document.getElementById('drawer');
+    const DRAWER_BACKDROP = document.getElementById('drawer-backdrop');
+    const DRAWER_CLOSE = document.getElementById('drawer-close');
+    function setDrawer(open) {
+        DRAWER.classList.toggle('open', open);
+        DRAWER_BACKDROP.classList.toggle('show', open);
+        MENU_BTN.setAttribute('aria-expanded', open ? 'true' : 'false');
+        DRAWER.setAttribute('aria-hidden', open ? 'false' : 'true');
+    }
+    MENU_BTN.addEventListener('click', () => setDrawer(!DRAWER.classList.contains('open')));
+    DRAWER_CLOSE.addEventListener('click', () => setDrawer(false));
+    DRAWER_BACKDROP.addEventListener('click', () => setDrawer(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });
     const STATUS = document.getElementById('status');
     const COUNT = document.getElementById('count');
     const LEGEND = document.getElementById('legend');
@@ -243,13 +321,119 @@
     const ROUTE_SUM = document.getElementById('route-sum');
     const ROUTE_PANEL = document.getElementById('route');
     const VOICE_ALL_URL = @json(route('group.audio.all', $group, false));
+    const MY_MEMBER_ID = @json($member->id);
     const VOICE_PANEL = document.getElementById('voice-panel');
     const VOICE_TOGGLE = document.getElementById('voice-panel-toggle');
     const VOICE_COUNT = document.getElementById('voice-count');
     const VOICE_LIST = document.getElementById('voice-list');
     const VOICE_ITEMS = document.getElementById('voice-items');
     const VOICE_EMPTY = document.getElementById('voice-empty');
+    const LATEST_PLAY = document.getElementById('voice-latest-play');
+    const QUICK_PLAY = document.getElementById('quick-play');
+    const AUTOPLAY_BTN = document.getElementById('voice-autoplay');
+    const AUTOPLAY_KEY = 'gmap.audioauto.' + @json($group->id);
     let voiceCollapsed = true;
+    let latestAudio = null;
+    let currentAudio = null;
+    let currentId = null;
+    let audioQueue = [];
+    let queuePlaying = false;
+
+    function stopCurrentAudio() {
+        if (currentAudio) {
+            currentAudio.pause();
+            currentAudio = null;
+        }
+        currentId = null;
+    }
+
+    function playAudioMessage(msg) {
+        if (!msg || !msg.url) return;
+        audioQueue = [];
+        queuePlaying = false;
+        stopCurrentAudio();
+        try {
+            currentAudio = new Audio(msg.url);
+            currentId = msg.id || null;
+            currentAudio.play().catch(() => {});
+        } catch (_) {}
+    }
+
+    function playNextQueued() {
+        const msg = audioQueue.shift();
+        if (!msg) {
+            queuePlaying = false;
+            return;
+        }
+        queuePlaying = true;
+        stopCurrentAudio();
+        let advanced = false;
+        const advance = function () {
+            if (advanced) return;
+            advanced = true;
+            playNextQueued();
+        };
+        try {
+            currentAudio = new Audio(msg.url);
+            currentId = msg.id || null;
+            currentAudio.addEventListener('ended', advance, { once: true });
+            currentAudio.addEventListener('error', advance, { once: true });
+            currentAudio.play().catch(advance);
+        } catch (_) {
+            advance();
+        }
+    }
+
+    function enqueueAudioMessage(msg) {
+        if (!msg || !msg.url) return;
+        audioQueue.push(msg);
+        if (!queuePlaying) playNextQueued();
+    }
+
+    let autoplayEnabled = lsGet(AUTOPLAY_KEY) !== false;
+    function setAutoplay(on) {
+        autoplayEnabled = !!on;
+        AUTOPLAY_BTN.classList.toggle('on', autoplayEnabled);
+        AUTOPLAY_BTN.setAttribute('aria-pressed', autoplayEnabled ? 'true' : 'false');
+        lsSet(AUTOPLAY_KEY, autoplayEnabled);
+    }
+    setAutoplay(autoplayEnabled);
+    AUTOPLAY_BTN.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setAutoplay(!autoplayEnabled);
+    });
+
+    function setLatestAudio(messages) {
+        latestAudio = messages[0] || null;
+        LATEST_PLAY.disabled = !latestAudio;
+        QUICK_PLAY.disabled = !latestAudio;
+        LATEST_PLAY.title = latestAudio ? 'پخش آخرین صوت' : 'صدایی وجود ندارد';
+        QUICK_PLAY.title = LATEST_PLAY.title;
+    }
+
+    LATEST_PLAY.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (latestAudio) playAudioMessage(latestAudio);
+    });
+
+    QUICK_PLAY.addEventListener('click', function () {
+        if (latestAudio) playAudioMessage(latestAudio);
+    });
+
+    function deleteVoiceMessage(msg) {
+        if (!msg || !msg.delete_url) return;
+        if (!window.confirm('صوت ارسال‌شده حذف شود؟')) return;
+        fetch(msg.delete_url, {
+            method: 'DELETE',
+            headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }
+        }).then(function (res) {
+            if (!res.ok) throw new Error('delete failed');
+            if (currentId === msg.id) stopCurrentAudio();
+            audioQueue = audioQueue.filter(function (item) { return item.id !== msg.id; });
+            loadVoiceList();
+        }).catch(function () {});
+    }
 
     function loadVoiceList() {
         if (!VOICE_ALL_URL) return;
@@ -258,12 +442,13 @@
             .then(data => {
                 const messages = Array.isArray(data.messages) ? data.messages : [];
                 VOICE_COUNT.textContent = messages.length.toLocaleString('fa');
+                setLatestAudio(messages);
                 VOICE_ITEMS.innerHTML = '';
                 VOICE_EMPTY.style.display = messages.length ? 'none' : 'block';
                 messages.forEach(msg => {
                     const row = document.createElement('div');
                     row.className = 'vrow';
-                    row.onclick = () => { try { const a = new Audio(msg.url); a.play().catch(() => {}); } catch (_) {} };
+                    row.onclick = () => playAudioMessage(msg);
                     const meta = document.createElement('div');
                     meta.className = 'vmeta';
                     const name = document.createElement('div');
@@ -274,9 +459,24 @@
                     time.textContent = msg.sent_at ? new Date(msg.sent_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '';
                     meta.append(name, time);
                     const btn = document.createElement('button');
+                    btn.type = 'button';
                     btn.className = 'vplay';
                     btn.textContent = '▶';
-                    row.append(meta, btn);
+                    if (msg.member_id === MY_MEMBER_ID && msg.delete_url) {
+                        const del = document.createElement('button');
+                        del.type = 'button';
+                        del.className = 'vdel';
+                        del.textContent = '✕';
+                        del.title = 'حذف صوت';
+                        del.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            deleteVoiceMessage(msg);
+                        });
+                        row.append(meta, del, btn);
+                    } else {
+                        row.append(meta, btn);
+                    }
                     VOICE_ITEMS.appendChild(row);
                 });
             });
@@ -399,15 +599,8 @@
     (function () {
         if (!AUDIO_INDEX_URL) return;
         let lastSeen = null;
+        let primed = false;
 
-        function playMessage(msg) {
-            if (!msg || !msg.url) return;
-            try {
-                const audio = new Audio(msg.url);
-                audio.addEventListener('error', function () { /* ignore */ });
-                audio.play().catch(function () { /* autoplay blocked */ });
-            } catch (_) { /* ignore */ }
-        }
         function showVoiceToast(msg) {
             if (!msg || !msg.url) return;
             const toast = document.getElementById('voice-toast');
@@ -417,7 +610,7 @@
             if (!toast || !txt || !playBtn || !dismissBtn) return;
             txt.textContent = 'صوت جدید از ' + (msg.member_name || 'یک عضو') + ' — باز کنید';
             toast.classList.add('show');
-            const onPlay = function () { toast.classList.remove('show'); playMessage(msg); };
+            const onPlay = function () { toast.classList.remove('show'); playAudioMessage(msg); };
             const onDismiss = function () { toast.classList.remove('show'); };
             playBtn.replaceWith(playBtn.cloneNode(true));
             playBtn = document.getElementById('voice-toast-play');
@@ -439,16 +632,25 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 const messages = Array.isArray(data.messages) ? data.messages : [];
-                let hasNew = false;
+                if (!primed) {
+                    primed = true;
+                    if (messages.length && messages[0].sent_at) lastSeen = messages[0].sent_at;
+                    return;
+                }
+                const fresh = messages.filter(function (msg) {
+                    return !lastSeen || !msg.sent_at || msg.sent_at > lastSeen;
+                });
+                fresh.slice().reverse().forEach(function (msg) {
+                    if (autoplayEnabled) enqueueAudioMessage(msg);
+                });
                 messages.forEach(function (msg) {
                     showVoiceToast(msg);
                     markMemberVoice(msg.member_id, msg.url);
-                    hasNew = true;
                     if (msg.sent_at && (!lastSeen || msg.sent_at > lastSeen)) {
                         lastSeen = msg.sent_at;
                     }
                 });
-                if (hasNew) loadVoiceList();
+                if (messages.length) loadVoiceList();
             } catch (_) { /* ignore network errors */ }
         }
 
@@ -1314,6 +1516,7 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
     }, 5000);
 
     hydrate();
+    loadVoiceList();
     watchPosition();
     map.setView([21.4735, 39.1832], 5);
 </script>

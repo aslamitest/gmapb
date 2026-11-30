@@ -39,6 +39,7 @@ class AudioController extends Controller
             'size' => $file->getSize(),
             'sent_at' => now(),
         ]);
+        $group->pruneAudios();
 
         return response()->json([
             'path' => $path,
@@ -108,6 +109,7 @@ class AudioController extends Controller
                     'member_id' => $m->member_id,
                     'member_name' => optional($m->member)->name,
                     'url' => route('group.audio.serve', ['group' => $group, 'audio' => $m->id], false),
+                    'delete_url' => route('group.audio.destroy', ['group' => $group, 'audio' => $m->id], false),
                     'mime' => $m->mime,
                     'size' => $m->size,
                     'sent_at' => optional($m->sent_at)->toIso8601String(),
@@ -135,6 +137,27 @@ class AudioController extends Controller
             'Content-Disposition' => 'inline',
         ]);
     }
+    public function destroy(Request $request, Group $group, AudioMessage $audio)
+    {
+        $member = $this->member($request);
+        if (!$member || $member->group_id !== $group->id) {
+            return response()->json(['error' => 'unauthorized'], 401);
+        }
+        if ($audio->group_id !== $group->id) {
+            return response()->json(['error' => 'not_found'], 404);
+        }
+        if ($audio->member_id !== $member->id) {
+            return response()->json(['error' => 'forbidden'], 403);
+        }
+
+        if ($audio->path && Storage::disk('uploads')->exists($audio->path)) {
+            Storage::disk('uploads')->delete($audio->path);
+        }
+        $audio->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
     private function member(Request $request)
     {
         return GroupMember::find($request->session()->get('member_id'));

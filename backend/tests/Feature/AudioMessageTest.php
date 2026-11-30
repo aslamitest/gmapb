@@ -42,6 +42,11 @@ class AudioMessageTest extends TestCase
         ]);
     }
 
+    private function asAdmin()
+    {
+        return $this->withSession(['admin_authenticated' => true]);
+    }
+
     private function webmFile(): UploadedFile
     {
         return UploadedFile::fake()->createWithContent(
@@ -172,6 +177,165 @@ class AudioMessageTest extends TestCase
         } finally {
             Storage::disk('uploads')->delete($path);
         }
+    }
+
+    public function test_sender_can_delete_their_audio_and_file()
+    {
+        Storage::fake('uploads');
+
+        $group = $this->group();
+        $sender = $this->member($group, 'سارا');
+        $message = $this->message($group, $sender, now());
+        Storage::disk('uploads')->put($message->path, 'fake-audio');
+
+        $this->as($sender)->deleteJson(route('group.audio.destroy', [$group, $message], false))
+            ->assertStatus(200)
+            ->assertJson(['ok' => true]);
+
+        Storage::disk('uploads')->assertMissing($message->path);
+        $this->assertDatabaseMissing('audio_messages', ['id' => $message->id]);
+    }
+
+    public function test_other_member_cannot_delete_audio()
+    {
+        Storage::fake('uploads');
+
+        $group = $this->group();
+        $sender = $this->member($group, 'سارا');
+        $other = $this->member($group, 'علی');
+        $message = $this->message($group, $sender, now());
+        Storage::disk('uploads')->put($message->path, 'fake-audio');
+
+        $this->as($other)->deleteJson(route('group.audio.destroy', [$group, $message], false))
+            ->assertStatus(403);
+
+        Storage::disk('uploads')->assertExists($message->path);
+        $this->assertDatabaseHas('audio_messages', ['id' => $message->id]);
+    }
+
+    public function test_member_from_another_group_cannot_delete_audio()
+    {
+        Storage::fake('uploads');
+
+        $group = $this->group('1111');
+        $sender = $this->member($group, 'سارا');
+        $stranger = $this->member($this->group('2222'), 'غریبه');
+        $message = $this->message($group, $sender, now());
+        Storage::disk('uploads')->put($message->path, 'fake-audio');
+
+        $this->as($stranger)->deleteJson(route('group.audio.destroy', [$group, $message], false))
+            ->assertStatus(401);
+
+        Storage::disk('uploads')->assertExists($message->path);
+        $this->assertDatabaseHas('audio_messages', ['id' => $message->id]);
+    }
+
+    public function test_admin_can_delete_one_audio()
+    {
+        Storage::fake('uploads');
+
+        $group = $this->group();
+        $sender = $this->member($group, 'سارا');
+        $message = $this->message($group, $sender, now());
+        Storage::disk('uploads')->put($message->path, 'fake-audio');
+
+        $this->asAdmin()->delete(route('admin.groups.audios.destroy', [$group, $message], false))
+            ->assertRedirect(route('admin.groups.audios', $group, false));
+
+        Storage::disk('uploads')->assertMissing($message->path);
+        $this->assertDatabaseMissing('audio_messages', ['id' => $message->id]);
+    }
+
+    public function test_admin_can_delete_all_audios()
+    {
+        Storage::fake('uploads');
+
+        $group = $this->group();
+        $sender = $this->member($group, 'سارا');
+        $first = $this->message($group, $sender, now());
+        $second = AudioMessage::create([
+            'group_id' => $group->id,
+            'member_id' => $sender->id,
+            'filename' => 'second.webm',
+            'path' => 'audio/second.webm',
+            'mime' => 'audio/webm',
+            'size' => 10,
+            'sent_at' => now(),
+        ]);
+        Storage::disk('uploads')->put($first->path, 'fake-audio');
+        Storage::disk('uploads')->put($second->path, 'fake-audio');
+
+        $this->asAdmin()->delete(route('admin.groups.audios.destroy-all', $group, false))
+            ->assertRedirect(route('admin.groups.audios', $group, false));
+
+        Storage::disk('uploads')->assertMissing($first->path);
+        Storage::disk('uploads')->assertMissing($second->path);
+        $this->assertDatabaseCount('audio_messages', 0);
+    }
+
+    public function test_admin_audio_routes_require_admin_session()
+    {
+        $group = $this->group();
+
+        $this->get(route('admin.groups.audios', $group, false))
+            ->assertRedirect('/admin/login');
+        $this->delete(route('admin.groups.audios.destroy-all', $group, false))
+            ->assertRedirect('/admin/login');
+    }
+
+    public function test_admin_can_update_audio_settings()
+    {
+        $group = $this->group();
+
+        $this->asAdmin()->put(route('admin.groups.update', $group, false), [
+            'name' => $group->name,
+            'code' => $group->code,
+            'audio_limit' => 5,
+            'audio_retention_days' => 10,
+        ])->assertRedirect('/admin');
+
+        $this->assertDatabaseHas('groups', [
+            'id' => $group->id,
+            'audio_limit' => 5,
+            'audio_retention_days' => 10,
+        ]);
+    }
+
+    public function test_audio_limit_prunes_oldest_message_on_upload()
+    {
+        Storage::fake('uploads');
+
+        $group = $this->group();
+        $group->update(['audio_limit' => 1]);
+        $sender = $this->member($group, 'سارا');
+        $old = $this->message($group, $sender, now()->subMinute());
+        Storage::disk('uploads')->put($old->path, 'fake-audio');
+
+        $this->as($sender)->post(route('group.audio.upload', $group, false), [
+            'audio' => $this->webmFile(),
+        ])->assertStatus(201);
+
+        $this->assertDatabaseMissing('audio_messages', ['id' => $old->id]);
+        Storage::disk('uploads')->assertMissing($old->path);
+        $this->assertSame(1, AudioMessage::where('group_id', $group->id)->count());
+    }
+
+    public function test_retention_days_prunes_old_message_on_upload()
+    {
+        Storage::fake('uploads');
+
+        $group = $this->group();
+        $group->update(['audio_retention_days' => 1]);
+        $sender = $this->member($group, 'سارا');
+        $old = $this->message($group, $sender, now()->subDays(5));
+        Storage::disk('uploads')->put($old->path, 'fake-audio');
+
+        $this->as($sender)->post(route('group.audio.upload', $group, false), [
+            'audio' => $this->webmFile(),
+        ])->assertStatus(201);
+
+        $this->assertDatabaseMissing('audio_messages', ['id' => $old->id]);
+        Storage::disk('uploads')->assertMissing($old->path);
     }
 
     public function test_repair_migration_repoints_existing_audio_messages_to_group_members()

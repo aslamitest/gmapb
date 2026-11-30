@@ -19,7 +19,7 @@
         th a { color:#cbd5e1; text-decoration:none; }
         td a { color:#93c5fd; text-decoration:none; }
         form.inline { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin:.4rem 0; }
-        input[type=text], input[type=password] { padding:.45rem .6rem; border-radius:8px; border:1px solid #334155;
+        input[type=text], input[type=password], input[type=number] { padding:.45rem .6rem; border-radius:8px; border:1px solid #334155;
                background:#0f172a; color:#e2e8f0; font-size:.9rem; }
         button { padding:.45rem .8rem; border:0; border-radius:8px; background:#2563eb; color:#fff; cursor:pointer; font-size:.85rem; }
         button.danger { background:#7f1d1d; }

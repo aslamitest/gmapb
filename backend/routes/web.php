@@ -24,6 +24,7 @@ Route::post('/group/{group}/audio', [AudioController::class, 'upload'])->name('g
 Route::get('/group/{group}/audio', [AudioController::class, 'index'])->name('group.audio.index');
 Route::get('/group/{group}/audio/all', [AudioController::class, 'all'])->name('group.audio.all');
 Route::get('/group/{group}/audio/{audio}', [AudioController::class, 'serve'])->name('group.audio.serve');
+Route::delete('/group/{group}/audio/{audio}', [AudioController::class, 'destroy'])->name('group.audio.destroy');
 
 Route::post('/group/{group}/route', [RouteController::class, 'store'])->name('group.route.store');
 Route::get('/group/{group}/route/geometry', [RouteController::class, 'geometry'])->name('group.route.geometry');
@@ -42,6 +43,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [AdminGroupController::class, 'index'])->name('groups');
         Route::put('/groups/{group}', [AdminGroupController::class, 'update'])->name('groups.update');
         Route::delete('/groups/{group}', [AdminGroupController::class, 'destroy'])->name('groups.destroy');
+        Route::get('/groups/{group}/audios', [AdminGroupController::class, 'audios'])->name('groups.audios');
+        Route::delete('/groups/{group}/audios', [AdminGroupController::class, 'destroyAllAudios'])->name('groups.audios.destroy-all');
+        Route::delete('/groups/{group}/audios/{audio}', [AdminGroupController::class, 'destroyAudio'])->name('groups.audios.destroy');
 
         Route::get('/members', [AdminMemberController::class, 'index'])->name('members');
         Route::put('/members/{member}', [AdminMemberController::class, 'update'])->name('members.update');

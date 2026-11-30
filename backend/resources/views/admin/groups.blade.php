@@ -16,6 +16,7 @@
                 <th>کد تایید</th>
                 @include('admin.partials.sort-link', ['column' => 'members', 'label' => 'تعداد اعضا'])
                 <th>فعال الان</th>
+                <th>صوتها</th>
                 <th>عملیات</th>
             </tr>
         </thead>
@@ -26,6 +27,7 @@
                     <td>{{ $group->code }}</td>
                     <td>{{ $group->members_count }}</td>
                     <td>{{ $group->active_members_count }}</td>
+                    <td><a href="{{ route('admin.groups.audios', $group, false) }}">{{ $group->audioMessages_count }}</a></td>
                     <td>
                         <details>
                             <summary>ویرایش و حذف</summary>
@@ -35,6 +37,8 @@
                                 @method('PUT')
                                 <label>نام<input type="text" name="name" value="{{ $group->name }}" required></label>
                                 <label>کد<input type="text" name="code" value="{{ $group->code }}" required></label>
+                                <label>حداکثر تعداد صوت<input type="number" name="audio_limit" min="0" value="{{ $group->audio_limit }}" placeholder="نامحدود"></label>
+                                <label>حداکثر نگهداری (روز)<input type="number" name="audio_retention_days" min="0" value="{{ $group->audio_retention_days }}" placeholder="نامحدود"></label>
                                 <button type="submit">ذخیره</button>
                             </form>
 
@@ -53,7 +57,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="muted">هنوز گروهی ساخته نشده است.</td></tr>
+                <tr><td colspan="6" class="muted">هنوز گروهی ساخته نشده است.</td></tr>
             @endforelse
         </tbody>
     </table>
