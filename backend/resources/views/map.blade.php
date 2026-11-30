@@ -169,6 +169,7 @@
                   transform:translateX(-50%); background:radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 75%); border:1px solid #475569;
                   border-radius:999px; width:56px; height:56px; cursor:pointer; color:#e2e8f0;
                   box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+                  touch-action:none; user-select:none; -webkit-user-select:none;
                   transition:transform .15s ease, background .15s ease, box-shadow .15s ease; }
         #mic-btn .ic { width:22px; height:22px; display:flex; align-items:center; justify-content:center; }
         #mic-btn:hover { filter:brightness(1.15); }
@@ -501,6 +502,7 @@
         let chunks = [];
         let stream = null;
         let recording = false;
+        let activePointerId = null;
 
         function setStatus(msg) {
             micBtn.title = msg || micTitle;
@@ -514,6 +516,10 @@
         async function startRecording(e) {
             if (recording) return;
             if (e) e.preventDefault();
+            if (e && e.pointerId != null) {
+                activePointerId = e.pointerId;
+                try { micBtn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
                 setStatus('این مرورگر از ضبط صوت پشتیبانی نمی‌کند.');
                 return;
@@ -572,6 +578,8 @@
         }
         function stopRecording(e) {
             if (!recording) return;
+            if (e && e.pointerId != null && activePointerId != null && e.pointerId !== activePointerId) return;
+            activePointerId = null;
             recording = false;
             micBtn.classList.remove('on');
             if (mediaRecorder && mediaRecorder.state !== 'inactive') {
@@ -586,10 +594,8 @@
         micBtn.addEventListener('pointerdown', startRecording);
         micBtn.addEventListener('pointerup', stopRecording);
         micBtn.addEventListener('pointercancel', stopRecording);
-        micBtn.addEventListener('pointerleave', stopRecording);
-        window.addEventListener('mouseup', stopRecording);
-        window.addEventListener('touchend', stopRecording, { passive: true });
-        window.addEventListener('touchcancel', stopRecording, { passive: true });
+        micBtn.addEventListener('lostpointercapture', stopRecording);
+        window.addEventListener('pointerup', stopRecording);
         document.addEventListener('visibilitychange', function () {
             if (document.hidden) stopRecording();
         });
