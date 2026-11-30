@@ -4,7 +4,7 @@
    at still paints when their connection drops.
    The /sync, /route and /audio endpoints are never cached — live positions, route revisions
    and new voice messages must always come from the network. */
-const VERSION = 'gmap-v3';
+const VERSION = 'gmap-v5';
 const TILES = VERSION + '-tiles';
 const TILE_MAX = 900;
 const SHELL = [
@@ -20,6 +20,8 @@ const SHELL = [
     '/icons/apple-touch-icon.png',
     '/vendor/leaflet/leaflet.css',
     '/vendor/leaflet/leaflet.js',
+    '/vendor/qrcode/qrcode.min.js',
+    '/vendor/jsqr/jsQR.min.js',
 ];
 
 let tileWrites = 0;
@@ -59,7 +61,7 @@ self.addEventListener('fetch', (e) => {
             fetch(req)
                 .then((res) => {
                     const copy = res.clone();
-                    caches.open(VERSION).then((c) => c.put('/' + url.pathname.replace(/^\/+/, ''), copy));
+                    caches.open(VERSION).then((c) => c.put(url.pathname + url.search, copy));
                     return res;
                 })
                 .catch(() => caches.match('/offline.html'))

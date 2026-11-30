@@ -16,7 +16,7 @@ class GroupController extends Controller
 
     public function showCreate()
     {
-        return view('create');
+        return view('create', ['suggestedCode' => $this->generateGroupCode()]);
     }
 
     public function create(Request $request)
@@ -27,7 +27,7 @@ class GroupController extends Controller
             'member_name' => 'required|string|max:100',
         ]);
 
-        if (Group::where('name', $data['group_name'])->where('code', $data['group_code'])->exists()) {
+        if ($this->findGroup($data['group_name'], $data['group_code'])) {
             return $this->relativeRedirect(route('groups.create.form', [], false))
                 ->withErrors(['group_name' => 'گروهی با این نام و کد تایید از قبل وجود دارد.'])->withInput();
         }
@@ -37,9 +37,15 @@ class GroupController extends Controller
         return $this->join($group, $data['member_name']);
     }
 
-    public function showLogin()
+    public function showLogin(Request $request)
     {
-        return view('login');
+        $name = $request->query('group_name');
+        $code = $request->query('group_code');
+
+        return view('login', [
+            'groupName' => is_string($name) ? mb_substr($name, 0, 100) : '',
+            'groupCode' => is_string($code) ? mb_substr($code, 0, 50) : '',
+        ]);
     }
 
     public function login(Request $request)
@@ -50,7 +56,7 @@ class GroupController extends Controller
             'member_name' => 'required|string|max:100',
         ]);
 
-        $group = Group::where('name', $data['group_name'])->where('code', $data['group_code'])->first();
+        $group = $this->findGroup($data['group_name'], $data['group_code']);
 
         if (!$group) {
             return $this->relativeRedirect(route('login.form', [], false))
@@ -71,14 +77,32 @@ class GroupController extends Controller
         return $this->relativeRedirect(route('home', [], false));
     }
 
+    private function generateGroupCode(): string
+    {
+        do {
+            $code = Str::upper(Str::random(6) . '-' . Str::random(6) . '-' . Str::random(6) . '-' . Str::random(6));
+        } while (Group::whereRaw('LOWER(code) = ?', [Str::lower($code)])->exists());
+
+        return $code;
+    }
+
+    private function findGroup(string $name, string $code): ?Group
+    {
+        return Group::where('code', $code)
+            ->whereRaw('LOWER(name) = ?', [Str::lower(trim($name))])
+            ->first();
+    }
+
     private function join(Group $group, string $name)
     {
-        // A repeated name inside the same group reuses the existing row instead of
-        // creating a duplicate member; both sessions then drive the same member entry.
-        $member = GroupMember::firstOrNew([
-            'group_id' => $group->id,
-            'name' => $name,
-        ]);
+        // A repeated name (ignoring letter case) inside the same group reuses the
+        // existing row; both sessions then drive the same member entry.
+        $member = GroupMember::where('group_id', $group->id)
+            ->whereRaw('LOWER(name) = ?', [Str::lower(trim($name))])
+            ->first();
+        if (!$member) {
+            $member = new GroupMember(['group_id' => $group->id, 'name' => $name]);
+        }
         if (!$member->exists) {
             $member->color = sprintf('#%06x', random_int(0, 0xffffff));
         }

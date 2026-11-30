@@ -39,6 +39,34 @@
         .drawer-exit { background:#7f1d1d; color:#fff; border:0; border-radius:8px; padding:.5rem .9rem;
                        cursor:pointer; font-size:.9rem; font-family:inherit; width:100%; }
         .drawer-title { margin:0; font-size:.85rem; color:#94a3b8; font-weight:600; }
+        .drawer-share { display:flex; gap:6px; }
+        .drawer-share button { flex:1; background:#1e293b; color:#e2e8f0; border:1px solid #334155;
+                               border-radius:8px; padding:.5rem .4rem; cursor:pointer;
+                               font-size:.8rem; font-family:inherit; }
+        .drawer-share button.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
+        #qr-backdrop { position:fixed; inset:0; z-index:1400; background:rgba(0,0,0,.6);
+                       opacity:0; visibility:hidden; transition:opacity .2s ease, visibility .2s ease; }
+        #qr-backdrop.show { opacity:1; visibility:visible; }
+        #qr-modal { position:fixed; top:50%; left:50%; z-index:1450; width:min(92vw, 340px); box-sizing:border-box;
+                    transform:translate(-50%,-50%) scale(.96); opacity:0; visibility:hidden;
+                    background:#1e293b; border:1px solid #475569; border-radius:16px; padding:1rem;
+                    color:#e2e8f0; box-shadow:0 12px 40px rgba(0,0,0,.6); text-align:center;
+                    transition:transform .2s ease, opacity .2s ease, visibility .2s ease; }
+        #qr-modal.show { transform:translate(-50%,-50%) scale(1); opacity:1; visibility:visible; }
+        #qr-name { font-size:.9rem; margin-top:.5rem; }
+        #qr-code { display:flex; justify-content:center; background:#fff; border-radius:8px; padding:8px; margin:.7rem 0; }
+        #qr-code svg { display:block; max-width:260px; width:100%; height:auto; }
+        #qr-code-text { font-size:.9rem; color:#cbd5e1; word-break:break-all; }
+        .qr-actions { display:flex; gap:6px; margin-top:.8rem; }
+        .qr-actions button { flex:1; background:#1e293b; color:#e2e8f0; border:1px solid #334155;
+                             border-radius:8px; padding:.5rem .4rem; cursor:pointer;
+                             font-size:.8rem; font-family:inherit; }
+        .qr-actions button.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
+        #qr-toast { position:fixed; bottom:90px; left:50%; z-index:1500; transform:translateX(-50%) translateY(80px);
+                    background:#1f2937; border:1px solid #374151; border-radius:10px; padding:.5rem .8rem;
+                    color:#fff; font-size:.85rem; opacity:0; visibility:hidden;
+                    transition:transform .2s ease, opacity .2s ease, visibility .2s ease; }
+        #qr-toast.show { transform:translateX(-50%) translateY(0); opacity:1; visibility:visible; }
         #status { position:fixed; bottom:10px; left:10px; z-index:1000; background:rgba(15,23,42,.85); color:#cbd5e1;
                   padding:.35rem .7rem; border-radius:8px; font-size:.8rem; }
         /* «موقعیت من»: نقشه را روی موقعیت کاربر قفل می‌کند. پایینِ چپ، زیر چیپ وضعیت. */
@@ -203,7 +231,16 @@
     <div class="drawer-info">
         <span>شما: {{ $member->name }}</span>
         <span class="pill">تعداد اعضا: <span id="count">0</span></span>
+        <span class="pill">کد تایید: {{ $group->code }}</span>
     </div>
+    <section>
+        <h3 class="drawer-title">اشتراک گروه</h3>
+        <div class="drawer-share">
+            <button type="button" id="qr-open" class="primary">کد QR</button>
+            <button type="button" id="qr-copy">کپی لینک</button>
+            <button type="button" id="qr-share">اشتراک</button>
+        </div>
+    </section>
     <form method="POST" action="{{ route('exit', [], false) }}" style="margin:0">
         @csrf
         <button type="submit" class="drawer-exit">خروج</button>
@@ -292,6 +329,21 @@
         <button id="voice-toast-dismiss" class="voice-toast-dismiss">✕</button>
     </div>
 
+<div id="qr-backdrop"></div>
+<div id="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-title" aria-hidden="true">
+    <b id="qr-title">لینک گروه</b>
+    <div id="qr-name"></div>
+    <div id="qr-code"></div>
+    <div id="qr-code-text"></div>
+    <div class="qr-actions">
+        <button type="button" id="qr-modal-copy">کپی لینک</button>
+        <button type="button" id="qr-modal-share" class="primary">اشتراک</button>
+        <button type="button" id="qr-close">بستن</button>
+    </div>
+</div>
+<div id="qr-toast" role="status" aria-live="polite"></div>
+
+<script src="/vendor/qrcode/qrcode.min.js"></script>
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script>
     const SYNC_URL = @json(route('group.sync', $group, false));
@@ -313,7 +365,89 @@
     MENU_BTN.addEventListener('click', () => setDrawer(!DRAWER.classList.contains('open')));
     DRAWER_CLOSE.addEventListener('click', () => setDrawer(false));
     DRAWER_BACKDROP.addEventListener('click', () => setDrawer(false));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });
+
+    const GROUP_NAME = @json($group->name);
+    const GROUP_CODE = @json($group->code);
+    const SHARE_URL = location.origin + '/login?' + new URLSearchParams({ group_name: GROUP_NAME, group_code: GROUP_CODE }).toString();
+    const QR_BACKDROP = document.getElementById('qr-backdrop');
+    const QR_MODAL = document.getElementById('qr-modal');
+    const QR_CODE = document.getElementById('qr-code');
+    const QR_TOAST = document.getElementById('qr-toast');
+    let qrToastTimer = null;
+
+    function setQrModal(open) {
+        QR_MODAL.classList.toggle('show', open);
+        QR_BACKDROP.classList.toggle('show', open);
+        QR_MODAL.setAttribute('aria-hidden', open ? 'false' : 'true');
+    }
+    function showQrToast(msg) {
+        QR_TOAST.textContent = msg;
+        QR_TOAST.classList.add('show');
+        clearTimeout(qrToastTimer);
+        qrToastTimer = setTimeout(() => QR_TOAST.classList.remove('show'), 2200);
+    }
+    function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+    }
+    function copyShareUrl() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(SHARE_URL).catch(() => fallbackCopy(SHARE_URL));
+        }
+        fallbackCopy(SHARE_URL);
+        return Promise.resolve();
+    }
+    function shareGroup() {
+        const copied = () => copyShareUrl().then(() => showQrToast('لینک گروه کپی شد.'));
+        if (navigator.share) {
+            try {
+                const result = navigator.share({ title: GROUP_NAME, text: SHARE_URL, url: SHARE_URL });
+                if (result && typeof result.catch === 'function') {
+                    result.catch((err) => { if (!err || err.name !== 'AbortError') copied(); });
+                }
+                return;
+            } catch (_) {}
+        }
+        copied();
+    }
+    document.getElementById('qr-open').addEventListener('click', () => {
+        if (typeof qrcode === 'undefined') { showQrToast('تولید کد QR ممکن نشد.'); return; }
+        try {
+            qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+            const qr = qrcode(0, 'M');
+            qr.addData(SHARE_URL);
+            qr.make();
+            QR_CODE.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+            document.getElementById('qr-name').textContent = 'گروه: ' + GROUP_NAME;
+            document.getElementById('qr-code-text').textContent = SHARE_URL;
+            setQrModal(true);
+        } catch (_) {
+            showQrToast('تولید کد QR ممکن نشد.');
+        }
+    });
+    document.getElementById('qr-close').addEventListener('click', () => setQrModal(false));
+    QR_BACKDROP.addEventListener('click', () => setQrModal(false));
+    for (const id of ['qr-copy', 'qr-modal-copy']) {
+        document.getElementById(id).addEventListener('click', () => {
+            copyShareUrl().then(() => showQrToast('لینک گروه کپی شد.'));
+        });
+    }
+    for (const id of ['qr-share', 'qr-modal-share']) {
+        document.getElementById(id).addEventListener('click', shareGroup);
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (QR_MODAL.classList.contains('show')) setQrModal(false);
+        else setDrawer(false);
+    });
+
     const STATUS = document.getElementById('status');
     const COUNT = document.getElementById('count');
     const LEGEND = document.getElementById('legend');
@@ -339,39 +473,45 @@
     let currentId = null;
     let audioQueue = [];
     let queuePlaying = false;
+    let playbackToken = 0;
+    const activeAudioIds = new Set();
+    const heardAudioIds = new Set();
 
-    function stopCurrentAudio() {
-        if (currentAudio) {
-            currentAudio.pause();
-            currentAudio = null;
-        }
-        currentId = null;
+    function audioKey(msg) {
+        if (!msg) return '';
+        return msg.id != null ? 'id:' + msg.id : 'url:' + (msg.url || '');
+    }
+    function rememberAudio(msg) {
+        if (msg && msg.id != null) heardAudioIds.add(msg.id);
     }
 
-    function playAudioMessage(msg) {
-        if (!msg || !msg.url) return;
-        audioQueue = [];
-        queuePlaying = false;
-        stopCurrentAudio();
-        try {
-            currentAudio = new Audio(msg.url);
-            currentId = msg.id || null;
-            currentAudio.play().catch(() => {});
-        } catch (_) {}
+    function stopCurrentAudio() {
+        playbackToken++;
+        const audio = currentAudio;
+        currentAudio = null;
+        currentId = null;
+        if (audio) {
+            audio.pause();
+            try { audio.removeAttribute('src'); audio.load(); } catch (_) {}
+        }
     }
 
     function playNextQueued() {
         const msg = audioQueue.shift();
         if (!msg) {
             queuePlaying = false;
+            currentAudio = null;
+            currentId = null;
             return;
         }
         queuePlaying = true;
         stopCurrentAudio();
+        const token = playbackToken;
         let advanced = false;
         const advance = function () {
-            if (advanced) return;
+            if (advanced || token !== playbackToken) return;
             advanced = true;
+            activeAudioIds.delete(audioKey(msg));
             playNextQueued();
         };
         try {
@@ -387,6 +527,10 @@
 
     function enqueueAudioMessage(msg) {
         if (!msg || !msg.url) return;
+        const key = audioKey(msg);
+        if (activeAudioIds.has(key)) return;
+        activeAudioIds.add(key);
+        rememberAudio(msg);
         audioQueue.push(msg);
         if (!queuePlaying) playNextQueued();
     }
@@ -415,11 +559,11 @@
     LATEST_PLAY.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        if (latestAudio) playAudioMessage(latestAudio);
+        if (latestAudio) enqueueAudioMessage(latestAudio);
     });
 
     QUICK_PLAY.addEventListener('click', function () {
-        if (latestAudio) playAudioMessage(latestAudio);
+        if (latestAudio) enqueueAudioMessage(latestAudio);
     });
 
     function deleteVoiceMessage(msg) {
@@ -430,8 +574,19 @@
             headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }
         }).then(function (res) {
             if (!res.ok) throw new Error('delete failed');
-            if (currentId === msg.id) stopCurrentAudio();
-            audioQueue = audioQueue.filter(function (item) { return item.id !== msg.id; });
+            const wasCurrent = msg.id != null && currentId === msg.id;
+            audioQueue = audioQueue.filter(function (item) {
+                if (msg.id != null && item.id === msg.id) {
+                    activeAudioIds.delete(audioKey(item));
+                    return false;
+                }
+                return true;
+            });
+            if (wasCurrent) {
+                stopCurrentAudio();
+                activeAudioIds.delete(audioKey(msg));
+                playNextQueued();
+            }
             loadVoiceList();
         }).catch(function () {});
     }
@@ -449,7 +604,7 @@
                 messages.forEach(msg => {
                     const row = document.createElement('div');
                     row.className = 'vrow';
-                    row.onclick = () => playAudioMessage(msg);
+                    row.onclick = () => enqueueAudioMessage(msg);
                     const meta = document.createElement('div');
                     meta.className = 'vmeta';
                     const name = document.createElement('div');
@@ -604,19 +759,28 @@
     // --- دریافت و پخش پیام‌های صوتی سایر اعضا ---
     (function () {
         if (!AUDIO_INDEX_URL) return;
-        let lastSeen = null;
+        let lastSeenMs = null;
         let primed = false;
+
+        function audioTime(msg) {
+            const t = msg && msg.sent_at ? new Date(msg.sent_at).getTime() : NaN;
+            return isNaN(t) ? 0 : t;
+        }
+        function sinceParam() {
+            if (!lastSeenMs) return null;
+            return new Date(lastSeenMs - 1000).toISOString();
+        }
 
         function showVoiceToast(msg) {
             if (!msg || !msg.url) return;
             const toast = document.getElementById('voice-toast');
             const txt = document.getElementById('voice-toast-msg');
             let playBtn = document.getElementById('voice-toast-play');
-            const dismissBtn = document.getElementById('voice-toast-dismiss');
+            let dismissBtn = document.getElementById('voice-toast-dismiss');
             if (!toast || !txt || !playBtn || !dismissBtn) return;
             txt.textContent = 'صوت جدید از ' + (msg.member_name || 'یک عضو') + ' — باز کنید';
             toast.classList.add('show');
-            const onPlay = function () { toast.classList.remove('show'); playAudioMessage(msg); };
+            const onPlay = function () { toast.classList.remove('show'); enqueueAudioMessage(msg); };
             const onDismiss = function () { toast.classList.remove('show'); };
             playBtn.replaceWith(playBtn.cloneNode(true));
             playBtn = document.getElementById('voice-toast-play');
@@ -630,7 +794,8 @@
 
         async function pollAudio() {
             try {
-                const url = lastSeen ? AUDIO_INDEX_URL + '?since=' + encodeURIComponent(lastSeen) : AUDIO_INDEX_URL;
+                const since = sinceParam();
+                const url = since ? AUDIO_INDEX_URL + '?since=' + encodeURIComponent(since) : AUDIO_INDEX_URL;
                 const res = await fetch(url, {
                     method: 'GET',
                     headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }
@@ -638,23 +803,26 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 const messages = Array.isArray(data.messages) ? data.messages : [];
+                messages.forEach(function (msg) {
+                    markMemberVoice(msg.member_id, msg.url);
+                    lastSeenMs = Math.max(lastSeenMs || 0, audioTime(msg));
+                });
                 if (!primed) {
                     primed = true;
-                    if (messages.length && messages[0].sent_at) lastSeen = messages[0].sent_at;
+                    messages.forEach(rememberAudio);
                     return;
                 }
                 const fresh = messages.filter(function (msg) {
-                    return !lastSeen || !msg.sent_at || msg.sent_at > lastSeen;
+                    return msg && msg.id != null && msg.url && !heardAudioIds.has(msg.id);
                 });
-                fresh.slice().reverse().forEach(function (msg) {
-                    if (autoplayEnabled) enqueueAudioMessage(msg);
+                fresh.sort(function (a, b) {
+                    const byTime = audioTime(a) - audioTime(b);
+                    return byTime !== 0 ? byTime : Number(a.id) - Number(b.id);
                 });
-                messages.forEach(function (msg) {
+                fresh.forEach(function (msg) {
                     showVoiceToast(msg);
-                    markMemberVoice(msg.member_id, msg.url);
-                    if (msg.sent_at && (!lastSeen || msg.sent_at > lastSeen)) {
-                        lastSeen = msg.sent_at;
-                    }
+                    if (autoplayEnabled) enqueueAudioMessage(msg);
+                    else rememberAudio(msg);
                 });
                 if (messages.length) loadVoiceList();
             } catch (_) { /* ignore network errors */ }
@@ -691,7 +859,7 @@
     const voiceReady = new Map(); // member_id -> { url }
     function playMemberVoice(url) {
         if (!url) return;
-        try { const a = new Audio(url); a.play().catch(() => {}); } catch (_) {}
+        enqueueAudioMessage({ url: url });
     }
     function markMemberVoice(memberId, url) {
         voiceReady.set(memberId, { url });

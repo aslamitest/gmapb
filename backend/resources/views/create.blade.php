@@ -28,7 +28,7 @@
     @error('group_name')<div class="err">{{ $message }}</div>@enderror
 
     <label for="group_code">کد تایید گروه</label>
-    <input id="group_code" name="group_code" value="{{ old('group_code') }}" required>
+    <input id="group_code" name="group_code" value="{{ old('group_code', $suggestedCode) }}" maxlength="50" required>
     <div class="hint">این کد را به دوستانتان بدهید تا بتوانند وارد گروه شوند.</div>
     @error('group_code')<div class="err">{{ $message }}</div>@enderror
 

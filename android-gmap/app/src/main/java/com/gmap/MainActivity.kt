@@ -60,13 +60,17 @@ class MainActivity : AppCompatActivity() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
                     val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                    if (wantsAudio && !hasAudioPermission()) {
+                    val wantsVideo = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    val needed = mutableListOf<String>()
+                    if (wantsAudio && !hasAudioPermission()) needed.add(Manifest.permission.RECORD_AUDIO)
+                    if (wantsVideo && !hasCameraPermission()) needed.add(Manifest.permission.CAMERA)
+                    if (needed.isNotEmpty()) {
                         pendingWebPermission = request
-                        requestAppPermissions()
+                        requestAppPermissions(needed.toTypedArray())
                     } else {
                         val grants = request.resources.filter {
-                            it == PermissionRequest.RESOURCE_AUDIO_CAPTURE ||
-                                it == PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                            (it == PermissionRequest.RESOURCE_AUDIO_CAPTURE && hasAudioPermission()) ||
+                                (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE && hasCameraPermission())
                         }.toTypedArray()
                         if (grants.isNotEmpty()) request.grant(grants) else request.deny()
                     }
@@ -87,10 +91,13 @@ class MainActivity : AppCompatActivity() {
     private fun hasAudioPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    private fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
     private fun hasRequiredPermissions(): Boolean = hasLocationPermission() && hasAudioPermission()
 
-    private fun requestAppPermissions() {
-        val missing = appPermissions.filter {
+    private fun requestAppPermissions(perms: Array<String> = appPermissions) {
+        val missing = perms.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
@@ -116,7 +123,7 @@ class MainActivity : AppCompatActivity() {
         pendingWebPermission?.let { req ->
             val grants = req.resources.filter {
                 (it == PermissionRequest.RESOURCE_AUDIO_CAPTURE && hasAudioPermission()) ||
-                    it == PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                    (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE && hasCameraPermission())
             }.toTypedArray()
             if (grants.isNotEmpty()) req.grant(grants) else req.deny()
         }
