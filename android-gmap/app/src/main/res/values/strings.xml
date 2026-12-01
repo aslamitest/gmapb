@@ -2,4 +2,9 @@
 <resources>
     <string name="app_name">گمان نقشه</string>
     <string name="web_app_url">https://gmap.ac9.ir/</string>
+    <string name="background_location_channel">موقعیت پسزمینه</string>
+    <string name="background_location_title">ارسال موقعیت در پسزمینه</string>
+    <string name="background_location_text">موقعیت شما برای اعضای گروه ارسال میشود</string>
+    <string name="background_location_permission_message">برای ارسال موقعیت هنگامی که اپ در پسزمینه است، گزینه «همیشه اجازه بده» را برای موقعیت مکانی انتخاب کنید.</string>
+    <string name="background_location_permission_action">تنظیمات</string>
 </resources>

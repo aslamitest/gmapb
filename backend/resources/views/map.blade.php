@@ -352,6 +352,16 @@
     const ROUTE_STREETS_URL = @json(route('group.route.streets', $group, false));
     const ROUTE_CLEAR_URL = @json(route('group.route.clear', $group, false));
     const CSRF = document.querySelector('#exit-form input[name="_token"]').value;
+    if (window.GmapNative && typeof window.GmapNative.setTrackingConfig === 'function') {
+        try {
+            window.GmapNative.setTrackingConfig(JSON.stringify({
+                group_id: @json($group->id),
+                member_id: @json($member->id),
+                token: @json($member->token),
+                url: location.origin + @json(route('api.group.location', $group, false)),
+            }));
+        } catch (_) {}
+    }
     const MENU_BTN = document.getElementById('menu-btn');
     const DRAWER = document.getElementById('drawer');
     const DRAWER_BACKDROP = document.getElementById('drawer-backdrop');
@@ -654,10 +664,12 @@
         if (!micBtn) return;
         const micTitle = micBtn.getAttribute('title') || 'صوت';
         let mediaRecorder = null;
-        let chunks = [];
         let stream = null;
         let recording = false;
+        let starting = false;
         let activePointerId = null;
+        let pressActive = false;
+        let startToken = 0;
 
         function setStatus(msg) {
             micBtn.title = msg || micTitle;
@@ -668,8 +680,42 @@
                 stream = null;
             }
         }
+        function resetMic() {
+            recording = false;
+            starting = false;
+            pressActive = false;
+            activePointerId = null;
+            mediaRecorder = null;
+            micBtn.classList.remove('on');
+            cleanupStream();
+        }
+        function uploadRecording(blob) {
+            if (!(blob && blob.size > 0 && AUDIO_UPLOAD_URL)) {
+                setStatus(micTitle);
+                return;
+            }
+            const fd = new FormData();
+            fd.append('audio', blob, 'recording.' + ((blob.type || 'audio/webm').split('/')[1] || 'webm'));
+            setStatus('در حال ارسال به سرور...');
+            fetch(AUDIO_UPLOAD_URL, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                body: fd
+            }).then(function (res) {
+                return res.ok ? res.json() : null;
+            }).then(function (data) {
+                if (data && data.path) {
+                    setStatus('✅ ذخیره شد: ' + data.name);
+                    loadVoiceList();
+                } else {
+                    setStatus('❌ خرابی در ذخیره.');
+                }
+            }).catch(function () {
+                setStatus('❌ خطای شبکه.');
+            });
+        }
         async function startRecording(e) {
-            if (recording) return;
+            if (recording || starting) return;
             if (e) e.preventDefault();
             if (e && e.pointerId != null) {
                 activePointerId = e.pointerId;
@@ -679,71 +725,77 @@
                 setStatus('این مرورگر از ضبط صوت پشتیبانی نمی‌کند.');
                 return;
             }
+            pressActive = true;
+            starting = true;
+            const token = ++startToken;
+            let localStream = null;
             try {
-                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             } catch (err) {
-                setStatus('دسترسی به میکروفون ممکن نشد.');
-                cleanupStream();
+                if (token === startToken) {
+                    starting = false;
+                    pressActive = false;
+                    setStatus('دسترسی به میکروفون ممکن نشد.');
+                }
                 return;
             }
-            chunks = [];
+            if (token !== startToken || !pressActive) {
+                localStream.getTracks().forEach(t => t.stop());
+                if (token === startToken) starting = false;
+                return;
+            }
+            stream = localStream;
+            const recorderChunks = [];
+            let recorder;
             try {
-                mediaRecorder = new MediaRecorder(stream);
+                recorder = new MediaRecorder(stream);
             } catch (err) {
                 setStatus('این مرورگر از ضبط صوت پشتیبانی نمی‌کند.');
-                cleanupStream();
+                resetMic();
                 return;
             }
-            mediaRecorder.ondataavailable = function (ev) {
-                if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+            recorder.ondataavailable = function (ev) {
+                if (ev.data && ev.data.size > 0) recorderChunks.push(ev.data);
             };
-            mediaRecorder.onstop = function () {
-                const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || 'audio/webm' });
-                chunks = [];
-                cleanupStream();
-                // ۲) ارسال به سرور برای ذخیره در پوشهٔ صوتی
-                if (blob.size > 0 && AUDIO_UPLOAD_URL) {
-                    const fd = new FormData();
-                    fd.append('audio', blob, 'recording.' + ((blob.type || 'audio/webm').split('/')[1] || 'webm'));
-                    setStatus('در حال ارسال به سرور...');
-                    fetch(AUDIO_UPLOAD_URL, {
-                        method: 'POST',
-                        headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
-                        body: fd
-                    }).then(function (res) {
-                        return res.ok ? res.json() : null;
-                    }).then(function (data) {
-                        if (data && data.path) {
-                            setStatus('✅ ذخیره شد: ' + data.name);
-                            loadVoiceList();
-                        } else {
-                            setStatus('❌ خرابی در ذخیره.');
-                        }
-                    }).catch(function () {
-                        setStatus('❌ خطای شبکه.');
-                    });
-                } else {
-                    setStatus(micTitle);
+            recorder.onstop = function () {
+                const blob = new Blob(recorderChunks, { type: (recorderChunks[0] && recorderChunks[0].type) || 'audio/webm' });
+                if (mediaRecorder === recorder) {
+                    resetMic();
                 }
+                uploadRecording(blob);
             };
+            recorder.onerror = function () {
+                if (mediaRecorder === recorder) resetMic();
+            };
+            mediaRecorder = recorder;
             recording = true;
+            starting = false;
             micBtn.classList.add('on');
             setStatus('در حال ضبط...');
-            mediaRecorder.start();
-        }
-        function stopRecording(e) {
-            if (!recording) return;
-            if (e && e.pointerId != null && activePointerId != null && e.pointerId !== activePointerId) return;
-            activePointerId = null;
-            recording = false;
-            micBtn.classList.remove('on');
-            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-                try { mediaRecorder.stop(); } catch (_) { cleanupStream(); setStatus(micTitle); }
-            } else {
-                cleanupStream();
+            try {
+                recorder.start();
+            } catch (_) {
+                resetMic();
                 setStatus(micTitle);
             }
-            mediaRecorder = null;
+        }
+        function stopRecording(e) {
+            if (e && e.pointerId != null && activePointerId != null && e.pointerId !== activePointerId) return;
+            pressActive = false;
+            activePointerId = null;
+            startToken++;
+            starting = false;
+            const wasRecording = recording;
+            recording = false;
+            micBtn.classList.remove('on');
+            if (!wasRecording) return;
+            const recorder = mediaRecorder;
+            if (recorder && recorder.state !== 'inactive') {
+                try { recorder.stop(); } catch (_) { resetMic(); setStatus(micTitle); }
+            } else {
+                resetMic();
+                setStatus(micTitle);
+            }
         }
 
         micBtn.addEventListener('pointerdown', startRecording);

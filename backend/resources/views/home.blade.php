@@ -21,6 +21,7 @@
     <p class="lead">یک گروه بسازید یا در گروهی که دوستانتان ساخته‌اند وارد شوید.</p>
     <a class="btn primary" href="{{ route('groups.create.form', [], false) }}">ایجاد گروه جدید</a>
     <a class="btn" href="{{ route('login.form', [], false) }}">ورود به گروه</a>
+    <a class="btn" href="{{ route('apk.download', [], false) }}">دانلود اپ اندروید (APK)</a>
     <a class="btn" href="{{ route('admin.groups', [], false) }}">پنل مدیریت</a>
 </div>
     @include("partials.pwa-sw")

@@ -4,13 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Http\Middleware\RestoreMemberSession;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
 
 class GroupController extends Controller
 {
-    public function home()
+    private const REMEMBER_MINUTES = 60 * 24 * 365 * 5;
+
+    public function home(Request $request)
     {
+        $member = $this->currentMember($request);
+        if ($member && $member->group) {
+            return $this->relativeRedirect(route('map', $member->group, false));
+        }
+
         return view('home');
     }
 
@@ -73,6 +82,7 @@ class GroupController extends Controller
             $member->delete();
         }
         $request->session()->forget(['member_id', 'group_id', 'member_token']);
+        Cookie::queue(Cookie::forget(RestoreMemberSession::COOKIE));
 
         return $this->relativeRedirect(route('home', [], false));
     }
@@ -114,6 +124,7 @@ class GroupController extends Controller
             'group_id' => $group->id,
             'member_token' => $member->token,
         ]);
+        Cookie::queue(RestoreMemberSession::COOKIE, $member->token, self::REMEMBER_MINUTES);
 
         return $this->relativeRedirect(route('map', $group, false));
     }

@@ -5,12 +5,14 @@ use App\Http\Controllers\GroupController;
 use App\Http\Controllers\AudioController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\RouteController;
+use App\Http\Controllers\DownloadController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\GroupController as AdminGroupController;
 use App\Http\Controllers\Admin\MemberController as AdminMemberController;
 use App\Http\Controllers\Admin\PasswordController as AdminPasswordController;
 
 Route::get('/', [GroupController::class, 'home'])->name('home');
+Route::get('/download/gmap.apk', [DownloadController::class, 'apk'])->name('apk.download');
 
 Route::get('/groups/create', [GroupController::class, 'showCreate'])->name('groups.create.form');
 Route::post('/groups/create', [GroupController::class, 'create'])->name('groups.create');

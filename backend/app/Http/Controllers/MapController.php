@@ -25,6 +25,26 @@ class MapController extends Controller
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
+        return $this->syncMember($request, $group, $member);
+    }
+
+    public function syncWithToken(Request $request, Group $group)
+    {
+        $token = $request->header('X-Member-Token') ?: $request->input('token');
+        if (!is_string($token) || $token === '' || strlen($token) > 100) {
+            return response()->json(['error' => 'unauthorized'], 401);
+        }
+
+        $member = GroupMember::where('group_id', $group->id)->where('token', $token)->first();
+        if (!$member) {
+            return response()->json(['error' => 'unauthorized'], 401);
+        }
+
+        return $this->syncMember($request, $group, $member);
+    }
+
+    private function syncMember(Request $request, Group $group, GroupMember $member)
+    {
         $data = $request->validate([
             'lat' => 'nullable|numeric|between:-90,90',
             'lng' => 'nullable|numeric|between:-180,180',
