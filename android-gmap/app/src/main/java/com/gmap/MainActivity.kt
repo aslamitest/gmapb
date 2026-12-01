@@ -248,7 +248,8 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript(backHandlerScript) { result ->
             if (isFinishing || isDestroyed) return@evaluateJavascript
             if (result == "true") return@evaluateJavascript
-            if (webView.canGoBack()) {
+            val onMapPage = webView.url?.contains("/group/") == true
+            if (!onMapPage && webView.canGoBack()) {
                 webView.goBack()
             } else {
                 showCloseDialog()

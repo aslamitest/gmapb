@@ -15,7 +15,8 @@ class MapController extends Controller
             return $this->relativeRedirect(route('home', [], false));
         }
 
-        return view('map', compact('group', 'member'));
+        return response()->view('map', compact('group', 'member'))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     public function sync(Request $request, Group $group)

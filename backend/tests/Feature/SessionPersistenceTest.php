@@ -81,6 +81,20 @@ class SessionPersistenceTest extends TestCase
         ])->get('/')->assertOk()->assertSee('ورود به گروه');
     }
 
+    public function test_map_page_is_served_without_cache(): void
+    {
+        $member = $this->member();
+
+        $response = $this->withSession([
+            'member_id' => $member->id,
+            'group_id' => $member->group_id,
+            'member_token' => $member->token,
+        ])->get('/group/' . $member->group_id);
+
+        $response->assertOk();
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+    }
+
     public function test_logout_forgets_session_and_remember_cookie(): void
     {
         $member = $this->member();
