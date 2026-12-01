@@ -7,4 +7,9 @@
     <string name="background_location_text">موقعیت شما برای اعضای گروه ارسال میشود</string>
     <string name="background_location_permission_message">برای ارسال موقعیت هنگامی که اپ در پسزمینه است، گزینه «همیشه اجازه بده» را برای موقعیت مکانی انتخاب کنید.</string>
     <string name="background_location_permission_action">تنظیمات</string>
+    <string name="close_dialog_title">بستن برنامه</string>
+    <string name="close_dialog_message">بستن برنامه شما را از گروه خارج نمیکند.</string>
+    <string name="close_dialog_close">بستن</string>
+    <string name="close_dialog_minimize">مینیمایز</string>
+    <string name="close_dialog_cancel">لغو</string>
 </resources>

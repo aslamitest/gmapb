@@ -26,6 +26,17 @@ class MainActivity : AppCompatActivity() {
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var pendingWebPermission: PermissionRequest? = null
+    private var closingApp = false
+
+    private val backHandlerScript = """
+        (function () {
+            try {
+                return typeof window.gmapHandleBack === 'function' && !!window.gmapHandleBack();
+            } catch (e) {
+                return false;
+            }
+        })()
+    """.trimIndent()
 
     private val appPermissions = arrayOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -122,6 +133,19 @@ class MainActivity : AppCompatActivity() {
                 maybeRequestBackgroundLocation()
             }
         }
+
+        @JavascriptInterface
+        fun closeApp() {
+            runOnUiThread {
+                closingApp = true
+                finish()
+            }
+        }
+
+        @JavascriptInterface
+        fun minimizeApp() {
+            runOnUiThread { moveTaskToBack(true) }
+        }
     }
 
     private fun hasLocationPermission(): Boolean =
@@ -215,13 +239,36 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         webView.onPause()
-        startBackgroundTracking()
+        if (!closingApp) startBackgroundTracking()
         CookieManager.getInstance().flush()
         super.onPause()
     }
 
     override fun onBackPressed() {
-        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+        webView.evaluateJavascript(backHandlerScript) { result ->
+            if (isFinishing || isDestroyed) return@evaluateJavascript
+            if (result == "true") return@evaluateJavascript
+            if (webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                showCloseDialog()
+            }
+        }
+    }
+
+    private fun showCloseDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.close_dialog_title)
+            .setMessage(R.string.close_dialog_message)
+            .setPositiveButton(R.string.close_dialog_close) { _, _ ->
+                closingApp = true
+                finish()
+            }
+            .setNeutralButton(R.string.close_dialog_minimize) { _, _ ->
+                moveTaskToBack(true)
+            }
+            .setNegativeButton(R.string.close_dialog_cancel, null)
+            .show()
     }
 
     override fun onDestroy() {

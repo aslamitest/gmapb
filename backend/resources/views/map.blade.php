@@ -62,6 +62,17 @@
                              border-radius:8px; padding:.5rem .4rem; cursor:pointer;
                              font-size:.8rem; font-family:inherit; }
         .qr-actions button.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
+        #exit-backdrop { position:fixed; inset:0; z-index:1600; background:rgba(0,0,0,.6);
+                         opacity:0; visibility:hidden; transition:opacity .2s ease, visibility .2s ease; }
+        #exit-backdrop.show { opacity:1; visibility:visible; }
+        #exit-modal { position:fixed; top:50%; left:50%; z-index:1650; width:min(92vw, 340px); box-sizing:border-box;
+                      transform:translate(-50%,-50%) scale(.96); opacity:0; visibility:hidden;
+                      background:#1e293b; border:1px solid #475569; border-radius:16px; padding:1rem;
+                      color:#e2e8f0; box-shadow:0 12px 40px rgba(0,0,0,.6); text-align:center;
+                      transition:transform .2s ease, opacity .2s ease, visibility .2s ease; }
+        #exit-modal.show { transform:translate(-50%,-50%) scale(1); opacity:1; visibility:visible; }
+        #exit-modal h3 { margin:.2rem 0 .4rem; font-size:1.05rem; }
+        #exit-modal p { margin:.3rem 0; font-size:.85rem; color:#94a3b8; }
         #qr-toast { position:fixed; bottom:90px; left:50%; z-index:1500; transform:translateX(-50%) translateY(80px);
                     background:#1f2937; border:1px solid #374151; border-radius:10px; padding:.5rem .8rem;
                     color:#fff; font-size:.85rem; opacity:0; visibility:hidden;
@@ -343,6 +354,17 @@
 </div>
 <div id="qr-toast" role="status" aria-live="polite"></div>
 
+<div id="exit-backdrop"></div>
+<div id="exit-modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" aria-hidden="true">
+    <h3 id="exit-title">بستن برنامه</h3>
+    <p>بستن برنامه شما را از گروه خارج نمیکند.</p>
+    <div class="qr-actions">
+        <button type="button" id="exit-close">بستن</button>
+        <button type="button" id="exit-minimize">مینیمایز</button>
+        <button type="button" id="exit-cancel">لغو</button>
+    </div>
+</div>
+
 <script src="/vendor/qrcode/qrcode.min.js"></script>
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script>
@@ -366,11 +388,51 @@
     const DRAWER = document.getElementById('drawer');
     const DRAWER_BACKDROP = document.getElementById('drawer-backdrop');
     const DRAWER_CLOSE = document.getElementById('drawer-close');
+    const overlayHistory = [];
+    let suppressOverlayHistoryBack = false;
+    let selfOverlayHistoryBack = false;
+    let rootHistoryActive = false;
+    function pushRootHistory() {
+        rootHistoryActive = true;
+        try { history.pushState({ gmapRoot: true }, ''); } catch (_) {}
+    }
+    function pushOverlayHistory(kind) {
+        overlayHistory.push(kind);
+        try { history.pushState({ gmapOverlay: kind }, ''); } catch (_) {}
+    }
+    function popOverlayHistory() {
+        if (!overlayHistory.length || suppressOverlayHistoryBack) return;
+        overlayHistory.pop();
+        selfOverlayHistoryBack = true;
+        try { history.back(); } catch (_) { selfOverlayHistoryBack = false; }
+    }
+    window.addEventListener('popstate', function () {
+        if (selfOverlayHistoryBack) {
+            selfOverlayHistoryBack = false;
+            return;
+        }
+        if (overlayHistory.length) {
+            const kind = overlayHistory.pop();
+            suppressOverlayHistoryBack = true;
+            if (kind === 'drawer') setDrawer(false);
+            else if (kind === 'qr') setQrModal(false);
+            suppressOverlayHistoryBack = false;
+            return;
+        }
+        if (rootHistoryActive) {
+            pushRootHistory();
+            setExitDialog(true);
+        }
+    });
+    pushRootHistory();
     function setDrawer(open) {
+        if (DRAWER.classList.contains('open') === open) return;
         DRAWER.classList.toggle('open', open);
         DRAWER_BACKDROP.classList.toggle('show', open);
         MENU_BTN.setAttribute('aria-expanded', open ? 'true' : 'false');
         DRAWER.setAttribute('aria-hidden', open ? 'false' : 'true');
+        if (open) pushOverlayHistory('drawer');
+        else popOverlayHistory();
     }
     MENU_BTN.addEventListener('click', () => setDrawer(!DRAWER.classList.contains('open')));
     DRAWER_CLOSE.addEventListener('click', () => setDrawer(false));
@@ -385,11 +447,59 @@
     const QR_TOAST = document.getElementById('qr-toast');
     let qrToastTimer = null;
 
+    const EXIT_BACKDROP = document.getElementById('exit-backdrop');
+    const EXIT_MODAL = document.getElementById('exit-modal');
+    let exitDialogOpen = false;
+    function setExitDialog(open) {
+        exitDialogOpen = open;
+        EXIT_BACKDROP.classList.toggle('show', open);
+        EXIT_MODAL.classList.toggle('show', open);
+        EXIT_MODAL.setAttribute('aria-hidden', open ? 'false' : 'true');
+    }
+    EXIT_BACKDROP.addEventListener('click', () => setExitDialog(false));
+    document.getElementById('exit-cancel').addEventListener('click', () => setExitDialog(false));
+    document.getElementById('exit-minimize').addEventListener('click', () => {
+        setExitDialog(false);
+        const bridge = window.GmapNative;
+        if (bridge && typeof bridge.minimizeApp === 'function') {
+            try { bridge.minimizeApp(); } catch (_) {}
+        }
+    });
+    document.getElementById('exit-close').addEventListener('click', () => {
+        setExitDialog(false);
+        const bridge = window.GmapNative;
+        if (bridge && typeof bridge.closeApp === 'function') {
+            try { bridge.closeApp(); } catch (_) {}
+            return;
+        }
+        rootHistoryActive = false;
+        try { history.go(-2); } catch (_) { window.close(); }
+    });
+
     function setQrModal(open) {
+        if (QR_MODAL.classList.contains('show') === open) return;
         QR_MODAL.classList.toggle('show', open);
         QR_BACKDROP.classList.toggle('show', open);
         QR_MODAL.setAttribute('aria-hidden', open ? 'false' : 'true');
+        if (open) pushOverlayHistory('qr');
+        else popOverlayHistory();
     }
+    window.gmapHandleBack = function () {
+        if (DRAWER.classList.contains('open')) {
+            setDrawer(false);
+            return true;
+        }
+        if (QR_MODAL && QR_MODAL.classList.contains('show')) {
+            setQrModal(false);
+            return true;
+        }
+        if (exitDialogOpen) {
+            setExitDialog(false);
+            return true;
+        }
+        setExitDialog(true);
+        return true;
+    };
     function showQrToast(msg) {
         QR_TOAST.textContent = msg;
         QR_TOAST.classList.add('show');
@@ -454,7 +564,8 @@
     }
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        if (QR_MODAL.classList.contains('show')) setQrModal(false);
+        if (exitDialogOpen) setExitDialog(false);
+        else if (QR_MODAL.classList.contains('show')) setQrModal(false);
         else setDrawer(false);
     });
 
