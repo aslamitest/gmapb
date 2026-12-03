@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -26,9 +27,11 @@ class RouteGeometryTest extends TestCase
 
     private function join(string $groupName = 'asd'): array
     {
-        $group = Group::create(['name' => $groupName, 'code' => '1234']);
+        $owner = User::create(['unique_code' => uniqid('owner'), 'name' => 'مالک']);
+        $group = Group::create(['name' => $groupName, 'code' => '1234', 'owner_user_id' => $owner->id]);
         $member = GroupMember::create([
             'group_id' => $group->id,
+            'user_id' => $owner->id,
             'name' => 'سارا',
             'token' => 'token-' . $groupName,
             'color' => '#7a1f8c',

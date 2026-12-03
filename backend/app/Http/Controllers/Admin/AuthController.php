@@ -38,13 +38,13 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $request->session()->put('admin_authenticated', true);
 
-        return $this->relativeRedirect('/admin');
+        return $this->relativeRedirect('/admin-trsguiv');
     }
 
     public function logout(Request $request)
     {
         $request->session()->forget('admin_authenticated');
 
-        return $this->relativeRedirect('/admin/login');
+        return $this->relativeRedirect('/admin-trsguiv/login');
     }
 }

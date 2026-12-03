@@ -15,8 +15,11 @@ class RouteController extends Controller
     public function store(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
+        }
+        if (!$group->owner_user_id || (int) $group->owner_user_id !== (int) $member->user_id) {
+            return response()->json(['error' => 'forbidden'], 403);
         }
 
         $data = $request->validate([
@@ -30,8 +33,6 @@ class RouteController extends Controller
         ], ['points' => 'نقاط مسیر']);
 
         $points = array_map(fn($p) => [(float) $p['lat'], (float) $p['lng']], $data['points']);
-
-        // نقاط یکسان پشت‌سرهم بی‌فایده‌اند و مبدأ/مقصد هم‌نقطه مسیر نمی‌سازد.
         $points = array_map(fn($c) => [(float) $c[0], (float) $c[1]], OsrmRouteService::canonical($points));
 
         if (count($points) < 2) {
@@ -39,16 +40,11 @@ class RouteController extends Controller
         }
 
         if ($points === (array) $group->route_points && $group->route_geom) {
-            // همان نقاط، همان مسیرِ کامل: نه نسخه عوض می‌شود نه درخواستی به سرویس مسیریابی می‌رود.
-            // اگر هندسه نباشد باید دوباره حساب شود، وگرنه مسیر نقطه‌چین گیر می‌کند.
             return response()->json($this->payload($group, $member, true));
         }
 
         $result = OsrmRouteService::fetch($points);
-
         if ($result === null) {
-            // مسیری که هندسه‌ی خیابانی ندارد روی نقشه «مسیر» نیست؛ پس هیچ چیزی ذخیره نمی‌شود
-            // تا نسخه‌ی قبلی سالم بماند و کاربر بتواند دوباره تلاش کند.
             return response()->json([
                 'error' => 'مسیریابی الان انجام نمی‌شود. چند لحظه دیگر دوباره امتحان کنید.',
             ], 503);
@@ -73,7 +69,7 @@ class RouteController extends Controller
     public function geometry(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
@@ -81,27 +77,19 @@ class RouteController extends Controller
             return response()->json(['rev' => null]);
         }
 
-        // سطرهای قدیمی ممکن است بی‌هندسه مانده باشند (سرویس مسیریابی آن لحظه پایین بوده).
-        // همین‌جا حساب می‌شود تا نقشه به‌جای خط‌چین، مسیر واقعی را بگیرد.
         $wasMissing = !$group->route_geom;
-
         if ($wasMissing && $group->route_points) {
             $result = OsrmRouteService::fetch((array) $group->route_points);
-
             if ($result !== null) {
                 $group->forceFill([
                     'route_geom' => $result['coords'],
                     'route_distance' => $result['distance'],
                     'route_duration' => $result['duration'],
                 ])->save();
-
                 $group->refresh();
             }
         }
 
-        // کلاینت نسخه‌ی همراهش را می‌فرستد؛ اگر همان است، هندسه ارسال نمی‌شود.
-        // ۳۰۴ یعنی «نسخه‌ی تو کامل است»، پس هرگز وقتی هندسه نبود (یا همین الان تازه
-        // محاسبه شد) فرستاده نمی‌شود؛ وگرنه کلاینت بی‌هندسه می‌ماند و خط‌چین گیر می‌کند.
         if (!$wasMissing && hash_equals($group->route_rev, (string) $request->query('rev'))) {
             return response('', 304);
         }
@@ -120,7 +108,7 @@ class RouteController extends Controller
     public function streets(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
@@ -129,7 +117,6 @@ class RouteController extends Controller
         }
 
         $streets = OsrmRouteService::streets($group->route_points);
-
         if ($streets === null) {
             return response()->json(['error' => 'نام خیابان‌ها الان در دسترس نیست.'], 503);
         }
@@ -144,8 +131,11 @@ class RouteController extends Controller
     public function clear(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
+        }
+        if (!$group->owner_user_id || (int) $group->owner_user_id !== (int) $member->user_id) {
+            return response()->json(['error' => 'forbidden'], 403);
         }
 
         $group->forceFill([

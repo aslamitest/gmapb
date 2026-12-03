@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                if (url == null || !url.contains("/group/")) {
+                if (!isMapPage(url)) {
                     TrackingPrefs.clear(this@MainActivity)
                     stopBackgroundTracking()
                 }
@@ -248,13 +248,18 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript(backHandlerScript) { result ->
             if (isFinishing || isDestroyed) return@evaluateJavascript
             if (result == "true") return@evaluateJavascript
-            val onMapPage = webView.url?.contains("/group/") == true
+            val onMapPage = isMapPage(webView.url)
             if (!onMapPage && webView.canGoBack()) {
                 webView.goBack()
             } else {
                 showCloseDialog()
             }
         }
+    }
+
+    private fun isMapPage(url: String?): Boolean {
+        if (url == null) return false
+        return url.contains("/map") || url.contains("/group/")
     }
 
     private fun showCloseDialog() {

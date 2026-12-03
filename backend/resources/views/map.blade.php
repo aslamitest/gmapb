@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $group->name }} — نقشه گروهی</title>
+    <title>{{ $group ? $group->name . ' — نقشه گروهی' : 'نقشه گروهی' }}</title>
     <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
     <style>
         html, body { margin:0; height:100%; font-family:system-ui, sans-serif; }
@@ -39,29 +39,11 @@
         .drawer-exit { background:#7f1d1d; color:#fff; border:0; border-radius:8px; padding:.5rem .9rem;
                        cursor:pointer; font-size:.9rem; font-family:inherit; width:100%; }
         .drawer-title { margin:0; font-size:.85rem; color:#94a3b8; font-weight:600; }
-        .drawer-share { display:flex; gap:6px; }
-        .drawer-share button { flex:1; background:#1e293b; color:#e2e8f0; border:1px solid #334155;
-                               border-radius:8px; padding:.5rem .4rem; cursor:pointer;
-                               font-size:.8rem; font-family:inherit; }
-        .drawer-share button.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
-        #qr-backdrop { position:fixed; inset:0; z-index:1400; background:rgba(0,0,0,.6);
-                       opacity:0; visibility:hidden; transition:opacity .2s ease, visibility .2s ease; }
-        #qr-backdrop.show { opacity:1; visibility:visible; }
-        #qr-modal { position:fixed; top:50%; left:50%; z-index:1450; width:min(92vw, 340px); box-sizing:border-box;
-                    transform:translate(-50%,-50%) scale(.96); opacity:0; visibility:hidden;
-                    background:#1e293b; border:1px solid #475569; border-radius:16px; padding:1rem;
-                    color:#e2e8f0; box-shadow:0 12px 40px rgba(0,0,0,.6); text-align:center;
-                    transition:transform .2s ease, opacity .2s ease, visibility .2s ease; }
-        #qr-modal.show { transform:translate(-50%,-50%) scale(1); opacity:1; visibility:visible; }
-        #qr-name { font-size:.9rem; margin-top:.5rem; }
-        #qr-code { display:flex; justify-content:center; background:#fff; border-radius:8px; padding:8px; margin:.7rem 0; }
-        #qr-code svg { display:block; max-width:260px; width:100%; height:auto; }
-        #qr-code-text { font-size:.9rem; color:#cbd5e1; word-break:break-all; }
-        .qr-actions { display:flex; gap:6px; margin-top:.8rem; }
-        .qr-actions button { flex:1; background:#1e293b; color:#e2e8f0; border:1px solid #334155;
+        .modal-actions { display:flex; gap:6px; margin-top:.8rem; }
+        .modal-actions button { flex:1; background:#1e293b; color:#e2e8f0; border:1px solid #334155;
                              border-radius:8px; padding:.5rem .4rem; cursor:pointer;
                              font-size:.8rem; font-family:inherit; }
-        .qr-actions button.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
+        .modal-actions button.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
         #exit-backdrop { position:fixed; inset:0; z-index:1600; background:rgba(0,0,0,.6);
                          opacity:0; visibility:hidden; transition:opacity .2s ease, visibility .2s ease; }
         #exit-backdrop.show { opacity:1; visibility:visible; }
@@ -73,11 +55,6 @@
         #exit-modal.show { transform:translate(-50%,-50%) scale(1); opacity:1; visibility:visible; }
         #exit-modal h3 { margin:.2rem 0 .4rem; font-size:1.05rem; }
         #exit-modal p { margin:.3rem 0; font-size:.85rem; color:#94a3b8; }
-        #qr-toast { position:fixed; bottom:90px; left:50%; z-index:1500; transform:translateX(-50%) translateY(80px);
-                    background:#1f2937; border:1px solid #374151; border-radius:10px; padding:.5rem .8rem;
-                    color:#fff; font-size:.85rem; opacity:0; visibility:hidden;
-                    transition:transform .2s ease, opacity .2s ease, visibility .2s ease; }
-        #qr-toast.show { transform:translateX(-50%) translateY(0); opacity:1; visibility:visible; }
         #status { position:fixed; bottom:10px; left:10px; z-index:1000; background:rgba(15,23,42,.85); color:#cbd5e1;
                   padding:.35rem .7rem; border-radius:8px; font-size:.8rem; }
         /* «موقعیت من»: نقشه را روی موقعیت کاربر قفل می‌کند. پایینِ چپ، زیر چیپ وضعیت. */
@@ -232,85 +209,102 @@
 <button type="button" id="menu-btn" aria-expanded="false" aria-controls="drawer" title="منو">
     <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
 </button>
-<button type="button" id="quick-play" title="پخش آخرین صوت" aria-label="پخش آخرین صوت" disabled>▶</button>
+<button type="button" id="quick-play" title="پخش آخرین صوت" aria-label="پخش آخرین صوت" disabled @if(!$canUseGroupFeatures) style="display:none" @endif>▶</button>
 <div id="drawer-backdrop"></div>
 <aside id="drawer" aria-hidden="true">
     <div class="drawer-head">
-        <b>گروه: {{ $group->name }}</b>
+        <b>{{ $group ? $group->name : 'نقشه' }}</b>
         <button type="button" id="drawer-close" aria-label="بستن منو">✕</button>
     </div>
-    <div class="drawer-info">
-        <span>شما: {{ $member->name }}</span>
-        <span class="pill">تعداد اعضا: <span id="count">0</span></span>
-        <span class="pill">کد تایید: {{ $group->code }}</span>
-    </div>
-    <section>
-        <h3 class="drawer-title">اشتراک گروه</h3>
-        <div class="drawer-share">
-            <button type="button" id="qr-open" class="primary">کد QR</button>
-            <button type="button" id="qr-copy">کپی لینک</button>
-            <button type="button" id="qr-share">اشتراک</button>
+
+    @if($user)
+        <div class="drawer-info">
+            <span>شما: {{ $user->name }} @if($user->phone) ({{ $user->phone }}) @endif</span>
+            @if($group)<span class="pill">تعداد اعضا: <span id="count">0</span></span><span class="pill">کد تایید: {{ $group->code }}</span>@endif
         </div>
-    </section>
-    <form method="POST" action="{{ route('exit', [], false) }}" style="margin:0">
-        @csrf
-        <button type="submit" class="drawer-exit">خروج</button>
-    </form>
-<div id="side-panels">
-<div id="route">
-    <button type="button" id="route-toggle" aria-expanded="true" aria-controls="route-body">
-        <span class="ttl">مسیر گروه</span>
-        <span class="rsum" id="route-sum"></span>
-        <span class="caret" aria-hidden="true"></span>
-    </button>
-    <div id="route-body">
-        <div class="btns">
-            <button type="button" id="pick-origin">مبدأ</button>
-            <button type="button" id="pick-dest">مقصد</button>
-            <button type="button" id="pick-waypoint">نقطهٔ میانی</button>
+        @if(session('status'))<div style="color:#86efac;font-size:.85rem">{{ session('status') }}</div>@endif
+        @if($errors->any())<div style="color:#f87171;font-size:.85rem">{{ $errors->first() }}</div>@endif
+    @endif
+
+    @if(!$user)
+        <a class="btn primary" href="{{ route('login.form', [], false) }}" style="display:block;padding:.7rem .9rem;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;text-align:center">ورود</a>
+    @else
+        @if(!$group)
+            <div class="drawer-info"><span class="pill">هنوز عضو گروه فعالی نیستید. موقعیت خود را میبینید.</span></div>
+            <a class="btn primary" href="{{ route('groups.create.form', [], false) }}" style="display:block;padding:.7rem .9rem;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;text-align:center">ایجاد گروه</a>
+        @endif
+
+        @if(isset($invitations) && $invitations->count())
+            <section>
+                <h3 class="drawer-title">دعوت به گروه</h3>
+                @foreach($invitations as $inv)
+                    <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:.6rem;margin-top:.5rem">
+                        <div>{{ optional($inv->group)->name }}</div>
+                        <div style="color:#94a3b8;font-size:.8rem">دعوت از: {{ optional($inv->invitedBy)->name }}</div>
+                        <div style="display:flex;gap:.4rem;margin-top:.5rem">
+                            <form method="POST" action="{{ route('groups.invites.accept', $inv, false) }}" style="flex:1">@csrf<button type="submit" style="width:100%;padding:.45rem;border:0;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer">تایید</button></form>
+                            <form method="POST" action="{{ route('groups.invites.reject', $inv, false) }}" style="flex:1">@csrf<button type="submit" style="width:100%;padding:.45rem;border:1px solid #475569;border-radius:8px;background:#1e293b;color:#fff;cursor:pointer">رد</button></form>
+                        </div>
+                    </div>
+                @endforeach
+            </section>
+        @endif
+
+        @if($canUseGroupFeatures && $group)
+            <a href="{{ route('groups.members', $group, false) }}" style="display:block;padding:.7rem .9rem;border-radius:10px;background:#1e293b;border:1px solid #334155;color:#fff;text-decoration:none;text-align:center">اعضای گروه</a>
+            @if(!$isOwner)
+                <form method="POST" action="{{ route('groups.leave', $group, false) }}" style="margin:0" onsubmit="return confirm('از گروه خارج شوید؟')">
+                    @csrf
+                    <button type="submit" class="drawer-exit">خروج از گروه</button>
+                </form>
+            @endif
+        @endif
+        <div id="side-panels" @if(!($canUseGroupFeatures && $group)) style="display:none" @endif>
+            <div id="route" class="{{ $isOwner ? '' : 'collapsed' }}">
+                <button type="button" id="route-toggle" aria-expanded="{{ $isOwner ? 'true' : 'false' }}" aria-controls="route-body">
+                    <span class="ttl">مسیر گروه</span><span class="rsum" id="route-sum"></span><span class="caret" aria-hidden="true"></span>
+                </button>
+                <div id="route-body">
+                    <div class="btns" @if(!$isOwner) style="display:none" @endif>
+                        <button type="button" id="pick-origin">مبدأ</button>
+                        <button type="button" id="pick-dest">مقصد</button>
+                        <button type="button" id="pick-waypoint">نقطهٔ میانی</button>
+                    </div>
+                    <div class="btns" @if(!$isOwner) style="display:none" @endif>
+                        <button type="button" id="use-my-pos">از موقعیت من</button>
+                        <button type="button" id="reset-pending">پاک کردن انتخاب</button>
+                    </div>
+                    <div class="mut" id="pending-info" @if(!$isOwner) style="display:none" @endif>برای شروع، «مبدأ» را بزنید و روی نقشه کلیک کنید.</div>
+                    <div class="btns" @if(!$isOwner) style="display:none" @endif>
+                        <button type="button" id="save-route" class="primary">ثبت مسیر</button>
+                        <button type="button" id="clear-route">حذف مسیر گروه</button>
+                    </div>
+                    <div class="mut" id="routeinfo">هنوز مسیری ثبت نشده است.</div>
+                    <div class="btns">
+                        <button type="button" id="toggle-onroute">اعضا روی مسیر</button>
+                        <button type="button" id="show-streets" @if(!$isOwner) style="display:none" @endif>خیابان‌های مسیر</button>
+                    </div>
+                    <div id="streets"></div>
+                </div>
+            </div>
+            <div id="voice-panel" class="collapsed">
+                <div class="voice-head">
+                    <button type="button" id="voice-panel-toggle" aria-expanded="false" aria-controls="voice-list">
+                        <span class="ttl">صداهای ارسالی</span><span class="count" id="voice-count">۰</span><span class="caret" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" id="voice-autoplay" aria-pressed="true" title="پخش خودکار صوت‌های جدید">خودکار</button>
+                    <button type="button" id="voice-latest-play" title="پخش آخرین صوت" aria-label="پخش آخرین صوت" disabled>▶</button>
+                </div>
+                <div id="voice-list"><div class="mut" id="voice-empty">هنوز صدایی ارسال نشده است.</div><div id="voice-items"></div></div>
+            </div>
         </div>
-        <div class="btns">
-            <button type="button" id="use-my-pos">از موقعیت من</button>
-            <button type="button" id="reset-pending">پاک کردن انتخاب</button>
-        </div>
-        <div class="mut" id="pending-info">برای شروع، «مبدأ» را بزنید و روی نقشه کلیک کنید.</div>
-        <div class="btns">
-            <button type="button" id="save-route" class="primary">ثبت مسیر</button>
-            <button type="button" id="clear-route">حذف مسیر گروه</button>
-        </div>
-        <div class="mut" id="routeinfo">هنوز مسیری ثبت نشده است.</div>
-        <div class="btns">
-            <button type="button" id="toggle-onroute">اعضا روی مسیر</button>
-            <button type="button" id="show-streets">خیابان‌های مسیر</button>
-        </div>
-        <div id="streets"></div>
-    </div>
-</div>
-    <div id="voice-panel" class="collapsed">
-        <div class="voice-head">
-            <button type="button" id="voice-panel-toggle" aria-expanded="false" aria-controls="voice-list">
-                <span class="ttl">صداهای ارسالی</span>
-                <span class="count" id="voice-count">۰</span>
-                <span class="caret" aria-hidden="true"></span>
-            </button>
-            <button type="button" id="voice-autoplay" aria-pressed="true" title="پخش خودکار صوت‌های جدید">خودکار</button>
-            <button type="button" id="voice-latest-play" title="پخش آخرین صوت" aria-label="پخش آخرین صوت" disabled>▶</button>
-        </div>
-        <div id="voice-list">
-            <div class="mut" id="voice-empty">هنوز صدایی ارسال نشده است.</div>
-            <div id="voice-items"></div>
-        </div>
-    </div>
-</div>
-    <section>
-        <h3 class="drawer-title">لیست اعضای گروه</h3>
-        <div id="legend"></div>
-    </section>
+        <section @if(!($canUseGroupFeatures && $group)) style="display:none" @endif><h3 class="drawer-title">لیست اعضای گروه</h3><div id="legend"></div></section>
+        <form method="POST" action="{{ route('logout', [], false) }}" style="margin:0">@csrf<button type="submit" class="drawer-exit">خروج از حساب</button></form>
+    @endif
+
     <section>
         <h3 class="drawer-title">موقعیت من</h3>
-        <button type="button" id="follow" aria-pressed="false">
-            <span class="ic" aria-hidden="true"></span><span class="lb"> موقعیت من</span>
-        </button>
+        <button type="button" id="follow" aria-pressed="false"><span class="ic" aria-hidden="true"></span><span class="lb"> موقعیت من</span></button>
     </section>
 </aside>
 <div id="status">در حال انتظار برای موقعیت مکانی…</div>
@@ -323,7 +317,7 @@
         <span class="nmark">N</span>
     </span>
 </button>
-<button type="button" id="mic-btn" title="صوت" aria-label="صوت">
+<button type="button" id="mic-btn" title="صوت" aria-label="صوت" @if(!$canUseGroupFeatures) style="display:none" @endif>
     <span class="ic" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
             <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/>
@@ -335,53 +329,48 @@
 <form id="exit-form" method="POST" action="{{ route('exit', [], false) }}" hidden>@csrf</form>
 
     <div id="voice-toast" class="voice-toast" role="alert" aria-live="polite" style="visibility:hidden; opacity:0;">
-        <span class="voice-toast-msg">صوت جدید</span>
+        <span class="voice-toast-msg" id="voice-toast-msg">صوت جدید</span>
         <button id="voice-toast-play" class="voice-toast-btn">پخش</button>
         <button id="voice-toast-dismiss" class="voice-toast-dismiss">✕</button>
     </div>
-
-<div id="qr-backdrop"></div>
-<div id="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-title" aria-hidden="true">
-    <b id="qr-title">لینک گروه</b>
-    <div id="qr-name"></div>
-    <div id="qr-code"></div>
-    <div id="qr-code-text"></div>
-    <div class="qr-actions">
-        <button type="button" id="qr-modal-copy">کپی لینک</button>
-        <button type="button" id="qr-modal-share" class="primary">اشتراک</button>
-        <button type="button" id="qr-close">بستن</button>
-    </div>
-</div>
-<div id="qr-toast" role="status" aria-live="polite"></div>
 
 <div id="exit-backdrop"></div>
 <div id="exit-modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" aria-hidden="true">
     <h3 id="exit-title">بستن برنامه</h3>
     <p>بستن برنامه شما را از گروه خارج نمیکند.</p>
-    <div class="qr-actions">
+    <div class="modal-actions">
         <button type="button" id="exit-close">بستن</button>
         <button type="button" id="exit-minimize">مینیمایز</button>
         <button type="button" id="exit-cancel">لغو</button>
     </div>
 </div>
 
-<script src="/vendor/qrcode/qrcode.min.js"></script>
 <script src="/vendor/leaflet/leaflet.js"></script>
+@php
+    $trackingConfig = ($group && $member) ? [
+        'group_id' => $group->id,
+        'member_id' => $member->id,
+        'token' => $member->token,
+        'url' => url(route('api.group.location', $group, false)),
+    ] : null;
+@endphp
 <script>
-    const SYNC_URL = @json(route('group.sync', $group, false));
-    const ROUTE_STORE_URL = @json(route('group.route.store', $group, false));
-    const ROUTE_GEOM_URL = @json(route('group.route.geometry', $group, false));
-    const ROUTE_STREETS_URL = @json(route('group.route.streets', $group, false));
-    const ROUTE_CLEAR_URL = @json(route('group.route.clear', $group, false));
+    const SYNC_URL = @json($group ? route('group.sync', $group, false) : null);
+    const ROUTE_STORE_URL = @json($group ? route('group.route.store', $group, false) : null);
+    const ROUTE_GEOM_URL = @json($group ? route('group.route.geometry', $group, false) : null);
+    const ROUTE_STREETS_URL = @json($group ? route('group.route.streets', $group, false) : null);
+    const ROUTE_CLEAR_URL = @json($group ? route('group.route.clear', $group, false) : null);
+    const AUDIO_INDEX_URL = @json($group ? route('group.audio.index', $group, false) : null);
+    const AUDIO_UPLOAD_URL = @json($group ? route('group.audio.upload', $group, false) : null);
+    const SELF_ID = @json($member ? $member->id : null);
     const CSRF = document.querySelector('#exit-form input[name="_token"]').value;
+    const IS_AUTH = @json((bool)($user ?? null));
+    const HAS_GROUP = @json((bool)($group ?? null));
+    const CAN_GROUP = @json((bool)($canUseGroupFeatures ?? false));
+    const IS_OWNER = @json((bool)($isOwner ?? false));
     if (window.GmapNative && typeof window.GmapNative.setTrackingConfig === 'function') {
         try {
-            window.GmapNative.setTrackingConfig(JSON.stringify({
-                group_id: @json($group->id),
-                member_id: @json($member->id),
-                token: @json($member->token),
-                url: location.origin + @json(route('api.group.location', $group, false)),
-            }));
+            window.GmapNative.setTrackingConfig(JSON.stringify(@json($trackingConfig)));
         } catch (_) {}
     }
     const MENU_BTN = document.getElementById('menu-btn');
@@ -415,7 +404,6 @@
             const kind = overlayHistory.pop();
             suppressOverlayHistoryBack = true;
             if (kind === 'drawer') setDrawer(false);
-            else if (kind === 'qr') setQrModal(false);
             suppressOverlayHistoryBack = false;
             return;
         }
@@ -437,15 +425,6 @@
     MENU_BTN.addEventListener('click', () => setDrawer(!DRAWER.classList.contains('open')));
     DRAWER_CLOSE.addEventListener('click', () => setDrawer(false));
     DRAWER_BACKDROP.addEventListener('click', () => setDrawer(false));
-
-    const GROUP_NAME = @json($group->name);
-    const GROUP_CODE = @json($group->code);
-    const SHARE_URL = location.origin + '/login?' + new URLSearchParams({ group_name: GROUP_NAME, group_code: GROUP_CODE }).toString();
-    const QR_BACKDROP = document.getElementById('qr-backdrop');
-    const QR_MODAL = document.getElementById('qr-modal');
-    const QR_CODE = document.getElementById('qr-code');
-    const QR_TOAST = document.getElementById('qr-toast');
-    let qrToastTimer = null;
 
     const EXIT_BACKDROP = document.getElementById('exit-backdrop');
     const EXIT_MODAL = document.getElementById('exit-modal');
@@ -476,21 +455,9 @@
         try { history.go(-2); } catch (_) { window.close(); }
     });
 
-    function setQrModal(open) {
-        if (QR_MODAL.classList.contains('show') === open) return;
-        QR_MODAL.classList.toggle('show', open);
-        QR_BACKDROP.classList.toggle('show', open);
-        QR_MODAL.setAttribute('aria-hidden', open ? 'false' : 'true');
-        if (open) pushOverlayHistory('qr');
-        else popOverlayHistory();
-    }
     window.gmapHandleBack = function () {
         if (DRAWER.classList.contains('open')) {
             setDrawer(false);
-            return true;
-        }
-        if (QR_MODAL && QR_MODAL.classList.contains('show')) {
-            setQrModal(false);
             return true;
         }
         if (exitDialogOpen) {
@@ -500,72 +467,9 @@
         setExitDialog(true);
         return true;
     };
-    function showQrToast(msg) {
-        QR_TOAST.textContent = msg;
-        QR_TOAST.classList.add('show');
-        clearTimeout(qrToastTimer);
-        qrToastTimer = setTimeout(() => QR_TOAST.classList.remove('show'), 2200);
-    }
-    function fallbackCopy(text) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (_) {}
-        document.body.removeChild(ta);
-    }
-    function copyShareUrl() {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            return navigator.clipboard.writeText(SHARE_URL).catch(() => fallbackCopy(SHARE_URL));
-        }
-        fallbackCopy(SHARE_URL);
-        return Promise.resolve();
-    }
-    function shareGroup() {
-        const copied = () => copyShareUrl().then(() => showQrToast('لینک گروه کپی شد.'));
-        if (navigator.share) {
-            try {
-                const result = navigator.share({ title: GROUP_NAME, text: SHARE_URL, url: SHARE_URL });
-                if (result && typeof result.catch === 'function') {
-                    result.catch((err) => { if (!err || err.name !== 'AbortError') copied(); });
-                }
-                return;
-            } catch (_) {}
-        }
-        copied();
-    }
-    document.getElementById('qr-open').addEventListener('click', () => {
-        if (typeof qrcode === 'undefined') { showQrToast('تولید کد QR ممکن نشد.'); return; }
-        try {
-            qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
-            const qr = qrcode(0, 'M');
-            qr.addData(SHARE_URL);
-            qr.make();
-            QR_CODE.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
-            document.getElementById('qr-name').textContent = 'گروه: ' + GROUP_NAME;
-            document.getElementById('qr-code-text').textContent = SHARE_URL;
-            setQrModal(true);
-        } catch (_) {
-            showQrToast('تولید کد QR ممکن نشد.');
-        }
-    });
-    document.getElementById('qr-close').addEventListener('click', () => setQrModal(false));
-    QR_BACKDROP.addEventListener('click', () => setQrModal(false));
-    for (const id of ['qr-copy', 'qr-modal-copy']) {
-        document.getElementById(id).addEventListener('click', () => {
-            copyShareUrl().then(() => showQrToast('لینک گروه کپی شد.'));
-        });
-    }
-    for (const id of ['qr-share', 'qr-modal-share']) {
-        document.getElementById(id).addEventListener('click', shareGroup);
-    }
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         if (exitDialogOpen) setExitDialog(false);
-        else if (QR_MODAL.classList.contains('show')) setQrModal(false);
         else setDrawer(false);
     });
 
@@ -576,8 +480,8 @@
     const ROUTE_INFO = document.getElementById('routeinfo');
     const ROUTE_SUM = document.getElementById('route-sum');
     const ROUTE_PANEL = document.getElementById('route');
-    const VOICE_ALL_URL = @json(route('group.audio.all', $group, false));
-    const MY_MEMBER_ID = @json($member->id);
+    const VOICE_ALL_URL = @json($group ? route('group.audio.all', $group, false) : null);
+    const MY_MEMBER_ID = @json($member ? $member->id : null);
     const VOICE_PANEL = document.getElementById('voice-panel');
     const VOICE_TOGGLE = document.getElementById('voice-panel-toggle');
     const VOICE_COUNT = document.getElementById('voice-count');
@@ -587,7 +491,7 @@
     const LATEST_PLAY = document.getElementById('voice-latest-play');
     const QUICK_PLAY = document.getElementById('quick-play');
     const AUTOPLAY_BTN = document.getElementById('voice-autoplay');
-    const AUTOPLAY_KEY = 'gmap.audioauto.' + @json($group->id);
+    const AUTOPLAY_KEY = 'gmap.audioauto.' + @json($group ? $group->id : 0);
     let voiceCollapsed = true;
     let latestAudio = null;
     let currentAudio = null;
@@ -766,8 +670,6 @@
         if (!voiceCollapsed) loadVoiceList();
     });
 
-    const AUDIO_UPLOAD_URL = @json(route('group.audio.upload', $group, false));
-    const AUDIO_INDEX_URL = @json(route('group.audio.index', $group, false));
 
     // --- Microphone: press-hold to record, release to playback (local only) ---
     (function () {
@@ -1015,6 +917,7 @@
     const markers = new Map();
     const legendRowMap = new Map();
     let myPos = null;
+    let selfMarker = null;
     let firstFit = true;
     let lastMembers = [];
     let allMembers = [];
@@ -1279,12 +1182,12 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
     let routeRetryTimer = null;
     let routeRetryStep = 0;
 
-    const ROUTE_KEY = 'gmap.route.' + @json($group->id);
-    const POS_KEY = 'gmap.pos.' + @json($group->id);
-    const OUTBOX_KEY = 'gmap.outbox.' + @json($group->id);
-    const ONROUTE_KEY = 'gmap.onroute.' + @json($group->id);
-    const STREETS_KEY = 'gmap.streets.' + @json($group->id);
-    const PANEL_KEY = 'gmap.routepanel.' + @json($group->id);
+    const ROUTE_KEY = 'gmap.route.' + @json($group ? $group->id : 0);
+    const POS_KEY = 'gmap.pos.' + @json($group ? $group->id : 0);
+    const OUTBOX_KEY = 'gmap.outbox.' + @json($group ? $group->id : 0);
+    const ONROUTE_KEY = 'gmap.onroute.' + @json($group ? $group->id : 0);
+    const STREETS_KEY = 'gmap.streets.' + @json($group ? $group->id : 0);
+    const PANEL_KEY = 'gmap.routepanel.' + @json($group ? $group->id : 0);
 
     function lsGet(key) {
         try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
@@ -1772,7 +1675,7 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
     let lastOkAt = 0;
     let inFlight = false;
     async function sync() {
-        if (inFlight || !myPos) return;
+        if (inFlight || !myPos || !SYNC_URL) return;
         inFlight = true;
         try {
             const res = await fetch(SYNC_URL, {
@@ -1834,8 +1737,29 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
         }
         navigator.geolocation.watchPosition(
             pos => {
+                const firstFix = myPos === null;
                 myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                keepCentered();
+                const latlng = [myPos.lat, myPos.lng];
+
+                if (!HAS_GROUP) {
+                    if (!selfMarker) {
+                        selfMarker = L.circleMarker(latlng, {
+                            radius: 7,
+                            color: '#ffffff',
+                            weight: 2,
+                            fillColor: '#2563eb',
+                            fillOpacity: 1
+                        }).addTo(map).bindPopup('موقعیت شما');
+                    } else {
+                        selfMarker.setLatLng(latlng);
+                    }
+                }
+
+                if (firstFix) {
+                    map.setView(latlng, Math.max(map.getZoom(), 15), { animate: true });
+                } else {
+                    keepCentered();
+                }
                 sync();
             },
             err => { STATUS.textContent = 'خطا در دریافت موقعیت: ' + err.message; },

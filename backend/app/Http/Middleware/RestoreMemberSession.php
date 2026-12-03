@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\GroupMember;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class RestoreMemberSession
 {
@@ -17,6 +18,7 @@ class RestoreMemberSession
         if ($request->session()->has('member_id')) {
             $member = GroupMember::find($request->session()->get('member_id'));
             if ($member && hash_equals((string) $member->token, (string) $request->session()->get('member_token'))) {
+                $this->authenticateMember($member);
                 return $next($request);
             }
 
@@ -33,6 +35,7 @@ class RestoreMemberSession
                     'group_id' => $member->group_id,
                     'member_token' => $member->token,
                 ]);
+                $this->authenticateMember($member);
 
                 return $next($request);
             }
@@ -46,5 +49,12 @@ class RestoreMemberSession
         }
 
         return $response;
+    }
+
+    private function authenticateMember(GroupMember $member): void
+    {
+        if ($member->user_id && !Auth::check()) {
+            Auth::loginUsingId($member->user_id);
+        }
     }
 }

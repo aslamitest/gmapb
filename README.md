@@ -15,11 +15,12 @@ OpenStreetMap tile layer.
 ## شرح پروژه
 
 این یک **نقشهٔ گروهیِ زنده** است: چند نفر در یک گروه دور هم جمع می‌شوند و هرکدام در هر لحظه
-می‌بیند بقیه کجا هستند — بدون ثبت‌نام، بدون رمز عبور و بدون نیاز به نصب اپ. تنها چیزی که برای
-پیوستن لازم است **نام گروه** و **کد تأیید گروه** است؛ هرکس این دو را بداند عضو گروه حساب می‌شود.
+می‌بیند بقیه کجا هستند. هر کاربر با **شمارهٔ تلفن و رمز عبور** ثبت‌نام می‌کند، شماره‌اش را با کد
+پیامک تأیید می‌کند و سپس می‌تواند گروه بسازد یا با دعوت سازندهٔ گروه به آن اضافه شود.
 
-صفحهٔ اول دو راه دارد: **ساخت گروه** (نام گروه + کد تأیید + نام خودتان) و **ورود** (همین سه مقدار
-برای گروهی که از قبل ساخته شده). هر دو مسیر به یک نقشه می‌رسند که:
+صفحهٔ اول مهمان را به **ورود/ثبت‌نام** می‌فرستد و پس از ورود، نقشه با موقعیت فعلی باز می‌شود.
+سازندهٔ گروه می‌تواند با شمارهٔ تلفن عضو دعوت کند؛ دعوت‌ها در منوی نقشه تأیید یا رد می‌شوند. هر گروه
+یک **سازنده** دارد و فقط او می‌تواند اعضا را دعوت/حذف کند و **مسیر گروه** را ثبت یا پاک کند. نقشه:
 
 - موقعیت هر عضو را با یک **دایرهٔ هم‌رنگِ ثابت** به‌همراه نام خودش روی نقشه نشان می‌دهد؛
 - هر **۵ ثانیه** موقعیت شما را به سرور می‌فرستد و در همان پاسخ موقعیت همهٔ اعضا را برمی‌گرداند —
@@ -37,14 +38,14 @@ OpenStreetMap tile layer.
 می‌گوید هرکس چند کیلومتر از مسیر را رفته یا چقدر از آن دور است. کنترل‌های این بخش داخل پنل
 جمع‌شوندهٔ **مسیر گروه** هستند، تا وقتی لازمشان ندارید روی موبایل نصف نقشه را نپوشاند.
 
-یک **پنل مدیریت** ساده هم روی مسیر `/admin` هست: دیدن و تغییر نام و حذف گروه‌ها، دیدن و حذف اعضا،
-و تغییر رمز ورود به خود پنل.
+یک **پنل مدیریت** ساده هم روی مسیر مخفی `/admin-trsguiv` هست: دیدن و تغییر نام و حذف گروه‌ها،
+دیدن و حذف اعضا، و تغییر رمز ورود به خود پنل.
 
 پروژه روی **PWA** هم تنظیم شده: با Service Worker، کاشی‌های نقشه تا جایی که کاربر دیده در حافظه
 می‌مانند و مسیرِ ثبت‌شدهٔ آخر حتی بدون اینترنت روی نقشه بازمی‌گردد.
 
-**عمداً این‌ها را ندارد:** حساب کاربری و بازیابی رمز، جست‌وجوی آدرس (geocoder)، گفت‌وگو یا اعلان،
-تاریخچهٔ جابه‌جایی اعضا، و هیچ سرویس پولی. داده‌ها روی SQLite می‌نشینند و رابط **بدون گام build و
+**عمداً این‌ها را ندارد:** جست‌وجوی آدرس (geocoder)، گفت‌وگو یا اعلان، تاریخچهٔ جابه‌جایی اعضا،
+و هیچ سرویس پولی. داده‌ها روی SQLite می‌نشینند و رابط **بدون گام build و
 بدون بسته‌بند جاوااسکریپت** است: نمای Blade، جاوااسکریپت معمولی و یک نسخهٔ بومی‌شده از Leaflet.
 
 برای اجرا، وضعیت متغیرهای محیطی و محدودیت‌های شناخته‌شده به بخش‌های **Running it** و
@@ -52,14 +53,16 @@ OpenStreetMap tile layer.
 
 ## How it works
 
-1. `/` — the landing page offers two choices: **ساخت گروه** (create a group) and **ورود** (log in).
-   A third link opens the admin panel.
-2. `POST /groups/create` takes a group name, a group confirmation code and the creator's own
-   name, then creates the `groups` row plus a `group_members` row and drops straight into the map.
-3. `POST /login` takes the member's name, the group name and the group code. A wrong code or an
-   unknown group is rejected with an error on the form; a match creates a new member row.
-4. Both flows end on `GET /group/{group}` — the map page, and store only three session keys:
-   `member_id`, `group_id`, `member_token`.
+1. `/` — guests get a landing page with **ورود** (log in) and an APK download link; signed-in
+   users are redirected to their map. The admin panel lives on the secret path `/admin-trsguiv`.
+2. `POST /register` takes a name, phone number and password, stores an SMS code and shows it on the
+   verification screen. `POST /register/verify` marks the phone verified and returns to login.
+3. `POST /login` authenticates a verified phone/password pair with Laravel `Auth` (remember-me on)
+   and redirects to `/map`.
+4. `POST /groups/create` (authenticated) creates the `groups` row with `owner_user_id` plus an
+   accepted `group_members` row for the creator, then opens the members page.
+   `GET /map` resolves the user's active accepted membership and renders the map; member state is
+   kept in `member_id`, `group_id` and `member_token` session keys.
 5. The header bar shows the group name, the member's own name, the live count of active members
    and an **خروج** button (`POST /exit`, which deletes that member row).
 6. Every member with a position is rendered as an `L.circleMarker` in a fixed per-member colour
@@ -314,15 +317,17 @@ views or opcode are served.
 
 ## Admin panel
 
-`/admin` is protected by a single password stored in `config/admin.php`:
+`/admin-trsguiv` is protected by a single password stored in `config/admin.php`:
 
 - fresh install / forgotten password → the panel opens with `default_password`
   (currently `123456`);
 - saving a new password in **رمز عبور** writes its bcrypt hash into the
   `password_hash` line of that same file;
-- to recover, edit that one line back to `'password_hash' => '',` — the panel again
-  accepts `default_password`, and you can store a new password from the UI. The file is
-  read directly at runtime, so this also works when the config is cached.
+- to recover, write a password into the text file `storage/app/admin-recovery.txt`; it is
+  accepted immediately, so log in, save a new password from the UI and delete that file;
+- alternatively, edit the `'password_hash'` line back to `''` — the panel again accepts
+  `default_password`. The config file is read directly at runtime, so this also works when
+  the config is cached.
 
 Change `default_password` to your own recovery secret after the first login. Admin logins
 are rate limited to 5 attempts per minute per IP.

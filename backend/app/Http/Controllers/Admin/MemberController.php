@@ -47,13 +47,13 @@ class MemberController extends Controller
         $data = $request->validate(['name' => 'required|string|max:100'], [], ['name' => 'نام عضو']);
         $member->update($data);
 
-        return $this->relativeRedirect('/admin/members?group=' . $member->group_id);
+        return $this->relativeRedirect('/admin-trsguiv/members?group=' . $member->group_id);
     }
 
     public function destroy(Request $request, GroupMember $member)
     {
         $member->delete();
 
-        return $this->relativeRedirect('/admin/members?group=' . $member->group_id);
+        return $this->relativeRedirect('/admin-trsguiv/members?group=' . $member->group_id);
     }
 }

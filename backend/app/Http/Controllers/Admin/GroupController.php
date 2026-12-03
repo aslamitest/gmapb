@@ -50,7 +50,7 @@ class GroupController extends Controller
         $group->update($data);
         $group->pruneAudios();
 
-        return $this->relativeRedirect('/admin');
+        return $this->relativeRedirect('/admin-trsguiv');
     }
 
     public function destroy(Request $request, Group $group)
@@ -61,7 +61,7 @@ class GroupController extends Controller
         $group->members()->delete();
         $group->delete();
 
-        return $this->relativeRedirect('/admin');
+        return $this->relativeRedirect('/admin-trsguiv');
     }
 
     public function audios(Request $request, Group $group)

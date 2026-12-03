@@ -14,6 +14,6 @@ class AdminAuthenticate
             return $next($request);
         }
 
-        return new RedirectResponse('/admin/login');
+        return new RedirectResponse('/admin-trsguiv/login');
     }
 }

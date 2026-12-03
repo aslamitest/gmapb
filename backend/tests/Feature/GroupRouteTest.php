@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -33,13 +34,16 @@ class GroupRouteTest extends TestCase
 
     private function group(): Group
     {
-        return Group::create(['name' => 'asd', 'code' => '1234']);
+        $owner = User::create(['unique_code' => uniqid('owner'), 'name' => 'مالک']);
+
+        return Group::create(['name' => 'asd', 'code' => '1234', 'owner_user_id' => $owner->id]);
     }
 
     private function member(Group $group, string $name = 'سارا'): GroupMember
     {
         return GroupMember::create([
             'group_id' => $group->id,
+            'user_id' => $group->owner_user_id,
             'name' => $name,
             'token' => 'token-' . $name,
             'color' => '#7a1f8c',

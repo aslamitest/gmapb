@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\AudioMessage;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -70,10 +73,26 @@ class AudioMessageTest extends TestCase
 
     public function test_map_page_starts_with_collapsed_voice_panel()
     {
-        $group = $this->group();
-        $member = $this->member($group, 'سارا');
+        $user = User::create([
+            'unique_code' => 'owner-code',
+            'name' => 'سارا',
+            'phone' => '09120000000',
+            'password' => Hash::make('secret123'),
+            'phone_verified_at' => now(),
+        ]);
+        $group = Group::create(['name' => 'گروه تست', 'code' => '1234', 'owner_user_id' => $user->id]);
+        $member = GroupMember::create([
+            'group_id' => $group->id,
+            'user_id' => $user->id,
+            'name' => 'سارا',
+            'status' => 'accepted',
+            'token' => 'token-' . uniqid('', true),
+            'color' => '#7a1f8c',
+            'last_seen_at' => now(),
+        ]);
+        Auth::login($user);
 
-        $this->as($member)->get(route('map', $group, false))
+        $this->as($member)->get(route('map.page', [], false))
             ->assertStatus(200)
             ->assertSee('id="voice-panel" class="collapsed"', false);
     }
@@ -278,9 +297,9 @@ class AudioMessageTest extends TestCase
         $group = $this->group();
 
         $this->get(route('admin.groups.audios', $group, false))
-            ->assertRedirect('/admin/login');
+            ->assertRedirect('/admin-trsguiv/login');
         $this->delete(route('admin.groups.audios.destroy-all', $group, false))
-            ->assertRedirect('/admin/login');
+            ->assertRedirect('/admin-trsguiv/login');
     }
 
     public function test_admin_can_update_audio_settings()
@@ -292,7 +311,7 @@ class AudioMessageTest extends TestCase
             'code' => $group->code,
             'audio_limit' => 5,
             'audio_retention_days' => 10,
-        ])->assertRedirect('/admin');
+        ])->assertRedirect('/admin-trsguiv');
 
         $this->assertDatabaseHas('groups', [
             'id' => $group->id,

@@ -5,27 +5,48 @@ namespace App\Http\Controllers;
 use App\Models\Group;
 use App\Models\GroupMember;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class MapController extends Controller
 {
+    public function page(Request $request)
+    {
+        $user = Auth::user();
+        $member = $this->resolveActiveMember($request, $user);
+        $group = $member ? $member->group : null;
+
+        $invitations = $user ? GroupMember::with('group', 'invitedBy')
+            ->where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->latest()->get() : collect();
+
+        return response()->view('map', [
+            'group' => $group,
+            'member' => $member,
+            'user' => $user,
+            'invitations' => $invitations,
+            'isOwner' => $group && $user && $group->owner_user_id === $user->id,
+            'canUseGroupFeatures' => (bool) $member && $member->status === 'accepted',
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
     public function show(Request $request, Group $group)
     {
-        $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
-            return $this->relativeRedirect(route('home', [], false));
+        $user = Auth::user();
+        $member = $this->acceptedMembership($user, $group);
+        if (!$member) {
+            return $this->relativeRedirect(route('map.page', [], false));
         }
-
-        return response()->view('map', compact('group', 'member'))
-            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $this->setActiveMember($request, $member);
+        return $this->relativeRedirect(route('map.page', [], false));
     }
 
     public function sync(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
-
         return $this->syncMember($request, $group, $member);
     }
 
@@ -37,7 +58,7 @@ class MapController extends Controller
         }
 
         $member = GroupMember::where('group_id', $group->id)->where('token', $token)->first();
-        if (!$member) {
+        if (!$member || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
@@ -58,8 +79,11 @@ class MapController extends Controller
 
         $cutoff = now()->subSeconds(20);
         $all = GroupMember::where('group_id', $group->id)
+            ->where('status', 'accepted')
             ->get(['id', 'name', 'color', 'lat', 'lng', 'last_seen_at']);
         $active = $all->filter(fn($m) => $m->last_seen_at && $m->last_seen_at >= $cutoff);
+
+        $isOwner = $group->owner_user_id && $member->user_id === $group->owner_user_id;
 
         return response()->json([
             'members' => $active->whereNotNull('lat')->values(),
@@ -71,18 +95,14 @@ class MapController extends Controller
             ])->values(),
             'active_count' => $active->count(),
             'member_count' => $all->count(),
-            'self' => ['id' => $member->id, 'name' => $member->name],
-            // فقط شناسه‌ی نسخه و خلاصه‌ی مسیر؛ هندسه در یک درخواست جدا و شرطی (۳۰۴) گرفته می‌شود.
+            'self' => ['id' => $member->id, 'name' => $member->name, 'is_owner' => $isOwner],
             'route' => $this->routeDescriptor($group),
         ]);
     }
 
     private function routeDescriptor(Group $group)
     {
-        if (!$group->route_rev) {
-            return null;
-        }
-
+        if (!$group->route_rev) return null;
         return [
             'rev' => $group->route_rev,
             'distance' => $group->route_distance,
@@ -91,6 +111,40 @@ class MapController extends Controller
             'at' => optional($group->route_set_at)->toIso8601String(),
             'direct' => !$group->route_geom,
         ];
+    }
+
+    private function resolveActiveMember(Request $request, $user): ?GroupMember
+    {
+        if (!$user) return null;
+        $memberId = $request->session()->get('member_id');
+        $member = $memberId ? GroupMember::with('group')->find($memberId) : null;
+        if ($member && $member->user_id === $user->id && $member->status === 'accepted') {
+            return $member;
+        }
+        $member = GroupMember::with('group')
+            ->where('user_id', $user->id)
+            ->where('status', 'accepted')
+            ->latest('updated_at')->first();
+        if ($member) $this->setActiveMember($request, $member);
+        return $member;
+    }
+
+    private function acceptedMembership($user, Group $group): ?GroupMember
+    {
+        if (!$user) return null;
+        return GroupMember::where('group_id', $group->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'accepted')
+            ->first();
+    }
+
+    private function setActiveMember(Request $request, GroupMember $member): void
+    {
+        session([
+            'member_id' => $member->id,
+            'group_id' => $member->group_id,
+            'member_token' => $member->token,
+        ]);
     }
 
     private function member(Request $request)

@@ -10,6 +10,7 @@ class Group extends Model
     protected $fillable = [
         'name',
         'code',
+        'owner_user_id',
         'route_rev',
         'route_points',
         'route_geom',
@@ -30,9 +31,19 @@ class Group extends Model
         'audio_retention_days' => 'integer',
     ];
 
+    public function owner()
+    {
+        return $this->belongsTo(User::class, 'owner_user_id');
+    }
+
     public function members()
     {
         return $this->hasMany(GroupMember::class);
+    }
+
+    public function acceptedMembers()
+    {
+        return $this->members()->where('status', 'accepted');
     }
 
     public function audioMessages()

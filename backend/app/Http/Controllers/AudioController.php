@@ -14,7 +14,7 @@ class AudioController extends Controller
     public function upload(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
@@ -49,27 +49,24 @@ class AudioController extends Controller
             'mime' => $file->getMimeType(),
         ], 201);
     }
-    /**
-     * لیست پیام‌های صوتی که این عضو هنوز نشنیده (ارسال‌شده توسط سایر اعضا).
-     * پس از دریافت، کلاینت محلی «شنیده» می‌کند تا دوباره پخش نشوند.
-     */
+
     public function index(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
         $since = $request->query('since');
         $query = AudioMessage::where('group_id', $group->id)
-            ->where('member_id', '!=', $member->id) // فرستنده خودش را نمی‌گیرد
+            ->where('member_id', '!=', $member->id)
             ->latest();
 
         if ($since) {
             try {
                 $ts = new \Carbon\Carbon($since);
                 $query->where('sent_at', '>', $ts);
-            } catch (\Throwable $e) { /* since نامعتبر، تمام پیام‌ها را بگیر */ }
+            } catch (\Throwable $e) { }
         }
 
         $rows = $query->limit(20)->get();
@@ -87,13 +84,11 @@ class AudioController extends Controller
             })->values(),
         ]);
     }
-    /**
-     * لیست تمام پیام‌های صوتی گروه (همه اعضا، برای نمایش در پنل)
-     */
+
     public function all(Request $request, Group $group)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
 
@@ -117,13 +112,11 @@ class AudioController extends Controller
             })->values(),
         ]);
     }
-    /**
-     * پخش فایل صوتی ذخیره‌شده روی دیسک uploads.
-     */
+
     public function serve(Request $request, Group $group, AudioMessage $audio)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             abort(404);
         }
         if ($audio->group_id !== $group->id) {
@@ -137,16 +130,18 @@ class AudioController extends Controller
             'Content-Disposition' => 'inline',
         ]);
     }
+
     public function destroy(Request $request, Group $group, AudioMessage $audio)
     {
         $member = $this->member($request);
-        if (!$member || $member->group_id !== $group->id) {
+        if (!$member || $member->group_id !== $group->id || $member->status !== 'accepted') {
             return response()->json(['error' => 'unauthorized'], 401);
         }
         if ($audio->group_id !== $group->id) {
             return response()->json(['error' => 'not_found'], 404);
         }
-        if ($audio->member_id !== $member->id) {
+        $isOwner = $group->owner_user_id && $member->user_id && (int) $group->owner_user_id === (int) $member->user_id;
+        if ($audio->member_id !== $member->id && !$isOwner) {
             return response()->json(['error' => 'forbidden'], 403);
         }
 

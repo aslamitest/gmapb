@@ -28,10 +28,20 @@ class AdminAuth
         return self::settings()['password_hash'] === '';
     }
 
+    public static function recoveryPath(): string
+    {
+        return storage_path('app/admin-recovery.txt');
+    }
+
     public static function verify(?string $password): bool
     {
         if ($password === null || $password === '') {
             return false;
+        }
+
+        $recovery = self::recoveryPassword();
+        if ($recovery !== null && hash_equals($recovery, $password)) {
+            return true;
         }
 
         $settings = self::settings();
@@ -42,6 +52,18 @@ class AdminAuth
         }
 
         return password_verify($password, $settings['password_hash']);
+    }
+
+    private static function recoveryPassword(): ?string
+    {
+        $path = self::recoveryPath();
+        if (!is_file($path)) {
+            return null;
+        }
+
+        $value = trim((string) file_get_contents($path));
+
+        return $value === '' ? null : $value;
     }
 
     public static function storePassword(string $password): void
