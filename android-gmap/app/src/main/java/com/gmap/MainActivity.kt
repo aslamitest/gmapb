@@ -3,11 +3,15 @@ package com.gmap
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -27,6 +31,26 @@ class MainActivity : AppCompatActivity() {
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var pendingWebPermission: PermissionRequest? = null
     private var closingApp = false
+    private var screenOff = false
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenOff = true
+                    if (isMapPage(webView.url)) {
+                        acquireWakeLock()
+                        startBackgroundTracking()
+                    }
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    screenOff = false
+                    releaseWakeLock()
+                }
+            }
+        }
+    }
 
     private val backHandlerScript = """
         (function () {
@@ -121,6 +145,15 @@ class MainActivity : AppCompatActivity() {
                 this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), PERM_NOTIFICATIONS
             )
         }
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         webView.loadUrl(getString(R.string.web_app_url))
     }
 
@@ -146,6 +179,30 @@ class MainActivity : AppCompatActivity() {
         fun minimizeApp() {
             runOnUiThread { moveTaskToBack(true) }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isScreenInteractive(): Boolean {
+        val manager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            manager.isInteractive
+        } else {
+            manager.isScreenOn
+        }
+    }
+
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val manager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        val lock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gmap:locked_screen")
+        lock.setReferenceCounted(false)
+        lock.acquire(12 * 60 * 60 * 1000L)
+        wakeLock = lock
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
     }
 
     private fun hasLocationPermission(): Boolean =
@@ -233,12 +290,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        screenOff = false
+        if (isScreenInteractive()) releaseWakeLock()
         webView.onResume()
         stopBackgroundTracking()
     }
 
     override fun onPause() {
-        webView.onPause()
+        val keepRunningLocked = (screenOff || !isScreenInteractive()) && isMapPage(webView.url)
+        if (!keepRunningLocked) webView.onPause()
         if (!closingApp) startBackgroundTracking()
         CookieManager.getInstance().flush()
         super.onPause()
@@ -279,6 +339,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopBackgroundTracking()
+        releaseWakeLock()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {
+        }
         CookieManager.getInstance().flush()
         webView.destroy()
         super.onDestroy()
