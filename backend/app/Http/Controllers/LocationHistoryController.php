@@ -41,6 +41,31 @@ class LocationHistoryController extends Controller
         return response()->json(['stored' => $stored, 'enabled' => true]);
     }
 
+    public function storePointWithToken(Request $request)
+    {
+        $token = $request->header('X-History-Token') ?: $request->input('token');
+        if (!is_string($token) || $token === '' || strlen($token) > 100) {
+            return response()->json(['error' => 'unauthorized'], 401);
+        }
+
+        $user = \App\Models\User::where('location_history_token', $token)->first();
+        if (!$user) {
+            return response()->json(['error' => 'unauthorized'], 401);
+        }
+        if (!$user->effectiveLocationHistoryEnabled()) {
+            return response()->json(['stored' => false, 'enabled' => false]);
+        }
+
+        $data = $request->validate([
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+        ]);
+
+        $stored = LocationHistoryPoint::record($user, (float) $data['lat'], (float) $data['lng']);
+
+        return response()->json(['stored' => $stored, 'enabled' => true]);
+    }
+
     public function dates(Request $request)
     {
         $user = Auth::user();

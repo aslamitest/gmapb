@@ -384,7 +384,18 @@
         'member_id' => $member->id,
         'token' => $member->token,
         'url' => url(route('api.group.location', $group, false)),
-    ] : null;
+        'history_url' => url(route('location-history.points.api', [], false)),
+        'history_token' => $historyToken ?? null,
+        'history_enabled' => (bool) ($historyEnabled ?? false),
+    ] : (($user && ($historyToken ?? null)) ? [
+        'group_id' => 0,
+        'member_id' => 0,
+        'token' => '',
+        'url' => '',
+        'history_url' => url(route('location-history.points.api', [], false)),
+        'history_token' => $historyToken,
+        'history_enabled' => (bool) ($historyEnabled ?? false),
+    ] : null);
 @endphp
 <script>
     const SYNC_URL = @json($group ? route('group.sync', $group, false) : null);
@@ -626,18 +637,22 @@
             if (!playAlertBeep.ctx) playAlertBeep.ctx = new Ctx();
             const ctx = playAlertBeep.ctx;
             if (ctx.state === 'suspended') ctx.resume().catch(function () {});
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            const at = ctx.currentTime;
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(880, at);
-            gain.gain.setValueAtTime(0.0001, at);
-            gain.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(at);
-            osc.stop(at + 0.24);
+            const at = ctx.currentTime + 0.01;
+            [0, 0.22].forEach(function (offset) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const t = at + offset;
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1046, t);
+                gain.gain.setValueAtTime(0.0001, t);
+                gain.gain.exponentialRampToValueAtTime(0.9, t + 0.01);
+                gain.gain.setValueAtTime(0.9, t + 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.17);
+            });
         } catch (_) {}
     }
 

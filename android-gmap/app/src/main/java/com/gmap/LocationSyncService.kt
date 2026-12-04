@@ -25,18 +25,28 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-data class TrackingConfig(val groupId: Long, val token: String, val url: String) {
+data class TrackingConfig(
+    val groupId: Long,
+    val token: String,
+    val url: String,
+    val historyUrl: String,
+    val historyToken: String,
+    val historyEnabled: Boolean,
+) {
+    val hasGroup: Boolean get() = groupId > 0 && token.isNotBlank() && url.isNotBlank()
+    val hasHistory: Boolean get() = historyEnabled && historyToken.isNotBlank() && historyUrl.isNotBlank()
+
     companion object {
         fun fromJson(json: String): TrackingConfig? = try {
             val obj = JSONObject(json)
-            val groupId = obj.getLong("group_id")
-            val token = obj.getString("token")
-            val url = obj.getString("url")
-            if (groupId > 0 && token.isNotBlank() && url.isNotBlank()) {
-                TrackingConfig(groupId, token, url)
-            } else {
-                null
-            }
+            val groupId = obj.optLong("group_id", 0)
+            val token = obj.optString("token", "")
+            val url = obj.optString("url", "")
+            val historyUrl = obj.optString("history_url", "")
+            val historyToken = obj.optString("history_token", "")
+            val historyEnabled = obj.optBoolean("history_enabled", false)
+            val config = TrackingConfig(groupId, token, url, historyUrl, historyToken, historyEnabled)
+            if (config.hasGroup || config.hasHistory) config else null
         } catch (_: Exception) {
             null
         }
@@ -48,6 +58,9 @@ object TrackingPrefs {
     private const val KEY_GROUP_ID = "group_id"
     private const val KEY_TOKEN = "token"
     private const val KEY_URL = "url"
+    private const val KEY_HISTORY_URL = "history_url"
+    private const val KEY_HISTORY_TOKEN = "history_token"
+    private const val KEY_HISTORY_ENABLED = "history_enabled"
     private const val KEY_PROMPTED = "background_prompted"
 
     private fun prefs(context: Context) = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -57,19 +70,22 @@ object TrackingPrefs {
             .putLong(KEY_GROUP_ID, config.groupId)
             .putString(KEY_TOKEN, config.token)
             .putString(KEY_URL, config.url)
+            .putString(KEY_HISTORY_URL, config.historyUrl)
+            .putString(KEY_HISTORY_TOKEN, config.historyToken)
+            .putBoolean(KEY_HISTORY_ENABLED, config.historyEnabled)
             .apply()
     }
 
     fun load(context: Context): TrackingConfig? {
         val p = prefs(context)
         val groupId = p.getLong(KEY_GROUP_ID, 0)
-        val token = p.getString(KEY_TOKEN, null)
-        val url = p.getString(KEY_URL, null)
-        return if (groupId > 0 && !token.isNullOrBlank() && !url.isNullOrBlank()) {
-            TrackingConfig(groupId, token, url)
-        } else {
-            null
-        }
+        val token = p.getString(KEY_TOKEN, "") ?: ""
+        val url = p.getString(KEY_URL, "") ?: ""
+        val historyUrl = p.getString(KEY_HISTORY_URL, "") ?: ""
+        val historyToken = p.getString(KEY_HISTORY_TOKEN, "") ?: ""
+        val historyEnabled = p.getBoolean(KEY_HISTORY_ENABLED, false)
+        val config = TrackingConfig(groupId, token, url, historyUrl, historyToken, historyEnabled)
+        return if (config.hasGroup || config.hasHistory) config else null
     }
 
     fun clear(context: Context) {
@@ -77,6 +93,9 @@ object TrackingPrefs {
             .remove(KEY_GROUP_ID)
             .remove(KEY_TOKEN)
             .remove(KEY_URL)
+            .remove(KEY_HISTORY_URL)
+            .remove(KEY_HISTORY_TOKEN)
+            .remove(KEY_HISTORY_ENABLED)
             .apply()
     }
 
@@ -192,22 +211,40 @@ class LocationSyncService : Service() {
         executor.execute {
             var unauthorized = false
             try {
-                val connection = URL(cfg.url).openConnection() as HttpURLConnection
-                connection.requestMethod = "POST"
-                connection.connectTimeout = 10_000
-                connection.readTimeout = 10_000
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                connection.setRequestProperty("Accept", "application/json")
-                connection.setRequestProperty("X-Member-Token", cfg.token)
-                connection.doOutput = true
-                val body = JSONObject()
-                if (location != null) {
+                if (cfg.hasGroup) {
+                    val connection = URL(cfg.url).openConnection() as HttpURLConnection
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 10_000
+                    connection.readTimeout = 10_000
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("X-Member-Token", cfg.token)
+                    connection.doOutput = true
+                    val body = JSONObject()
+                    if (location != null) {
+                        body.put("lat", location.latitude)
+                        body.put("lng", location.longitude)
+                    }
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    unauthorized = connection.responseCode == 401
+                    connection.disconnect()
+                } else if (cfg.hasHistory && location != null) {
+                    val connection = URL(cfg.historyUrl).openConnection() as HttpURLConnection
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 10_000
+                    connection.readTimeout = 10_000
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("X-History-Token", cfg.historyToken)
+                    connection.doOutput = true
+                    val body = JSONObject()
                     body.put("lat", location.latitude)
                     body.put("lng", location.longitude)
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val code = connection.responseCode
+                    connection.disconnect()
+                    unauthorized = code == 401
                 }
-                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                unauthorized = connection.responseCode == 401
-                connection.disconnect()
             } catch (_: Exception) {
             } finally {
                 posting = false

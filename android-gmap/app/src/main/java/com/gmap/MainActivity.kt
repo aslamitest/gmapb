@@ -160,16 +160,29 @@ class MainActivity : AppCompatActivity() {
     private inner class GmapBridge {
         @JavascriptInterface
         fun setTrackingConfig(json: String) {
-            val config = TrackingConfig.fromJson(json) ?: return
+            val config = TrackingConfig.fromJson(json)
             runOnUiThread {
+                if (config == null) {
+                    TrackingPrefs.clear(this@MainActivity)
+                    stopBackgroundTracking()
+                    return@runOnUiThread
+                }
                 TrackingPrefs.save(this@MainActivity, config)
                 maybeRequestBackgroundLocation()
+                if (!isScreenInteractive() || !hasWindowFocus()) {
+                    startBackgroundTracking()
+                }
             }
         }
 
         @JavascriptInterface
         fun closeApp() {
             runOnUiThread {
+                if (isMapPage(webView.url) || hasActiveTrackingConfig()) {
+                    startBackgroundTracking()
+                    moveTaskToBack(true)
+                    return@runOnUiThread
+                }
                 closingApp = true
                 finish()
             }
@@ -322,7 +335,23 @@ class MainActivity : AppCompatActivity() {
         return url.contains("/map") || url.contains("/group/")
     }
 
+    private fun hasActiveTrackingConfig(): Boolean = TrackingPrefs.load(this) != null
+
     private fun showCloseDialog() {
+        val keepRunning = isMapPage(webView.url) || hasActiveTrackingConfig()
+        if (keepRunning) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.close_dialog_title)
+                .setMessage(R.string.close_dialog_keep_running_message)
+                .setPositiveButton(R.string.close_dialog_hide) { _, _ ->
+                    startBackgroundTracking()
+                    moveTaskToBack(true)
+                }
+                .setNegativeButton(R.string.close_dialog_stay, null)
+                .show()
+            return
+        }
+
         AlertDialog.Builder(this)
             .setTitle(R.string.close_dialog_title)
             .setMessage(R.string.close_dialog_message)
@@ -338,7 +367,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        stopBackgroundTracking()
+        val keepRunning = (isMapPage(webView.url) || hasActiveTrackingConfig()) && !closingApp
+        if (keepRunning) {
+            startBackgroundTracking()
+        } else {
+            stopBackgroundTracking()
+        }
         releaseWakeLock()
         try {
             unregisterReceiver(screenReceiver)

@@ -21,6 +21,8 @@ class MapController extends Controller
             ->where('status', 'pending')
             ->latest()->get() : collect();
 
+        $historyToken = $user ? $user->ensureLocationHistoryToken() : null;
+
         return response()->view('map', [
             'group' => $group,
             'member' => $member,
@@ -32,6 +34,7 @@ class MapController extends Controller
             'historyMinDistance' => $user ? $user->effectiveLocationHistoryMinDistance() : 10,
             'historyEnabledUseDefault' => (bool) ($user && $user->location_history_enabled_use_default),
             'historyMinDistanceUseDefault' => (bool) ($user && $user->location_history_min_distance_use_default),
+            'historyToken' => $historyToken,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 

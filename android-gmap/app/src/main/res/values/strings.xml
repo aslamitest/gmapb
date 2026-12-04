@@ -9,6 +9,9 @@
     <string name="background_location_permission_action">تنظیمات</string>
     <string name="close_dialog_title">بستن برنامه</string>
     <string name="close_dialog_message">بستن برنامه شما را از گروه خارج نمیکند.</string>
+    <string name="close_dialog_keep_running_message">گروه یا ذخیره موقعیت فعال است. برای ادامه ارسال موقعیت، برنامه در پسزمینه فعال میماند. میخواهید آن را مخفی کنید؟</string>
+    <string name="close_dialog_hide">مخفی و فعال در پسزمینه</string>
+    <string name="close_dialog_stay">ماندن در برنامه</string>
     <string name="close_dialog_close">بستن</string>
     <string name="close_dialog_minimize">مینیمایز</string>
     <string name="close_dialog_cancel">لغو</string>

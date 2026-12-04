@@ -46,6 +46,7 @@ Route::middleware('auth')->group(function () {
 
 Route::get('/group/{group}', [MapController::class, 'show'])->name('map');
 Route::post('/group/{group}/sync', [MapController::class, 'sync'])->name('group.sync');
+Route::post('/api/location-history/points', [LocationHistoryController::class, 'storePointWithToken'])->name('location-history.points.api');
 Route::post('/group/{group}/audio', [AudioController::class, 'upload'])->name('group.audio.upload');
 Route::get('/group/{group}/audio', [AudioController::class, 'index'])->name('group.audio.index');
 Route::get('/group/{group}/audio/all', [AudioController::class, 'all'])->name('group.audio.all');
