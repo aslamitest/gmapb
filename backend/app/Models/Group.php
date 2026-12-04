@@ -20,7 +20,9 @@ class Group extends Model
         'route_set_name',
         'route_set_at',
         'audio_limit',
+        'audio_limit_use_default',
         'audio_retention_days',
+        'audio_retention_days_use_default',
     ];
 
     protected $casts = [
@@ -28,7 +30,9 @@ class Group extends Model
         'route_geom' => 'array',
         'route_set_at' => 'datetime',
         'audio_limit' => 'integer',
+        'audio_limit_use_default' => 'boolean',
         'audio_retention_days' => 'integer',
+        'audio_retention_days_use_default' => 'boolean',
     ];
 
     public function owner()
@@ -60,10 +64,29 @@ class Group extends Model
         }
     }
 
+    public function effectiveAudioLimit(): ?int
+    {
+        $defaults = AppSetting::current();
+        $value = $this->audio_limit_use_default ? $defaults->default_audio_limit : $this->audio_limit;
+        if ($value === null) return null;
+        $value = (int) $value;
+        return $value > 0 ? $value : null;
+    }
+
+    public function effectiveAudioRetentionDays(): ?int
+    {
+        $defaults = AppSetting::current();
+        $value = $this->audio_retention_days_use_default ? $defaults->default_audio_retention_days : $this->audio_retention_days;
+        if ($value === null) return null;
+        $value = (int) $value;
+        return $value > 0 ? $value : null;
+    }
+
     public function pruneAudios()
     {
-        if ($this->audio_retention_days) {
-            $cutoff = now()->subDays($this->audio_retention_days);
+        $retentionDays = $this->effectiveAudioRetentionDays();
+        if ($retentionDays) {
+            $cutoff = now()->subDays($retentionDays);
             $old = $this->audioMessages()
                 ->whereRaw('COALESCE(sent_at, created_at) < ?', [$cutoff])
                 ->get();
@@ -73,11 +96,13 @@ class Group extends Model
             }
         }
 
-        if ($this->audio_limit) {
+        $limit = $this->effectiveAudioLimit();
+        if ($limit) {
             $extras = $this->audioMessages()
-                ->orderBy('id', 'desc')
+                ->orderByRaw('COALESCE(sent_at, created_at) desc')
+                ->orderByDesc('id')
                 ->get()
-                ->skip($this->audio_limit);
+                ->skip($limit);
             $this->deleteAudioFiles($extras);
             foreach ($extras as $message) {
                 $message->delete();

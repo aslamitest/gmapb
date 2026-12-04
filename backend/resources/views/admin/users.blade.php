@@ -41,13 +41,16 @@
                     </td>
                     <td>{{ $user->accepted_groups_count }}</td>
                     <td>
-                        @if($user->location_history_enabled)
+                        @if($user->effectiveLocationHistoryEnabled())
                             <span class="dot" style="background:#16a34a"></span> فعال
                         @else
                             <span class="dot" style="background:#64748b"></span> غیرفعال
                         @endif
+                        <span class="muted" style="font-size:.75rem">{{ $user->location_history_enabled_use_default ? 'پیشفرض' : 'سفارشی' }}</span>
                     </td>
-                    <td>{{ number_format($user->location_history_min_distance ?? 10) }} متر</td>
+                    <td>{{ number_format($user->effectiveLocationHistoryMinDistance()) }} متر
+                        <span class="muted" style="font-size:.75rem">{{ $user->location_history_min_distance_use_default ? 'پیشفرض' : 'سفارشی' }}</span>
+                    </td>
                     <td title="{{ $user->created_at }}">
                         {{ $user->created_at ? $user->created_at->diffForHumans() : '—' }}
                     </td>

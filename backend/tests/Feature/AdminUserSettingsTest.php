@@ -25,7 +25,9 @@ class AdminUserSettingsTest extends TestCase
         ]);
         $user->forceFill([
             'location_history_enabled' => $enabled,
+            'location_history_enabled_use_default' => false,
             'location_history_min_distance' => $minDistance,
+            'location_history_min_distance_use_default' => false,
         ])->save();
 
         return $user;
@@ -72,7 +74,9 @@ class AdminUserSettingsTest extends TestCase
         $this->asAdmin()
             ->put('/admin-trsguiv/users/' . $user->id, [
                 'name' => 'نام جدید',
+                'location_history_enabled_use_default' => '0',
                 'location_history_enabled' => '0',
+                'location_history_min_distance_use_default' => '0',
                 'location_history_min_distance' => '45',
             ])
             ->assertRedirect('/admin-trsguiv/users/' . $user->id)
@@ -92,6 +96,7 @@ class AdminUserSettingsTest extends TestCase
         $this->asAdmin()
             ->put('/admin-trsguiv/users/settings', [
                 'location_history_mode' => 'enable',
+                'location_history_min_distance_mode' => 'value',
                 'location_history_min_distance' => '50',
             ])
             ->assertRedirect('/admin-trsguiv/users/settings')
@@ -112,6 +117,7 @@ class AdminUserSettingsTest extends TestCase
         $this->asAdmin()
             ->put('/admin-trsguiv/users/settings', [
                 'location_history_mode' => 'keep',
+                'location_history_min_distance_mode' => 'keep',
                 'location_history_min_distance' => '',
             ])
             ->assertRedirect('/admin-trsguiv/users/settings');

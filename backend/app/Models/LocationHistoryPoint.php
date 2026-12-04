@@ -21,11 +21,11 @@ class LocationHistoryPoint extends Model
 
     public static function record(User $user, float $lat, float $lng): bool
     {
-        if (!$user->location_history_enabled) {
+        if (!$user->effectiveLocationHistoryEnabled()) {
             return false;
         }
 
-        $minDistance = max(0.0, (float) ($user->location_history_min_distance ?? 10));
+        $minDistance = max(0.0, (float) $user->effectiveLocationHistoryMinDistance());
         $last = static::where('user_id', $user->id)
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')

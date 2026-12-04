@@ -20,7 +20,12 @@ class LocationHistoryTest extends TestCase
             'unique_code' => uniqid('history-'),
             'name' => 'کاربر تاریخچه',
         ]);
-        $user->forceFill(['location_history_enabled' => $enabled])->save();
+        $user->forceFill([
+            'location_history_enabled' => $enabled,
+            'location_history_enabled_use_default' => false,
+            'location_history_min_distance' => 10,
+            'location_history_min_distance_use_default' => false,
+        ])->save();
 
         return $user;
     }
@@ -41,11 +46,15 @@ class LocationHistoryTest extends TestCase
 
         $this->actingAs($user)->post(route('location-history.toggle', [], false))
             ->assertRedirect('/map');
-        $this->assertTrue($user->fresh()->location_history_enabled);
+        $fresh = $user->fresh();
+        $this->assertFalse($fresh->location_history_enabled_use_default);
+        $this->assertTrue($fresh->location_history_enabled);
 
         $this->actingAs($user)->post(route('location-history.toggle', [], false))
             ->assertRedirect('/map');
-        $this->assertFalse($user->fresh()->location_history_enabled);
+        $fresh = $user->fresh();
+        $this->assertFalse($fresh->location_history_enabled_use_default);
+        $this->assertFalse($fresh->location_history_enabled);
     }
 
     public function test_store_point_is_ignored_when_history_is_disabled(): void
@@ -85,7 +94,7 @@ class LocationHistoryTest extends TestCase
     public function test_store_point_uses_the_users_configured_minimum_distance(): void
     {
         $user = $this->user(true);
-        $user->forceFill(['location_history_min_distance' => 30])->save();
+        $user->forceFill(['location_history_min_distance' => 30, 'location_history_min_distance_use_default' => false])->save();
 
         $this->actingAs($user)->postJson(route('location-history.points', [], false), [
             'lat' => 35.7000000,

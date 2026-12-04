@@ -21,16 +21,20 @@
         <label for="location_history_mode">وضعیت ذخیره موقعیت برای همه کاربران</label>
         <select id="location_history_mode" name="location_history_mode" style="width:100%;box-sizing:border-box">
             <option value="keep" @if(old('location_history_mode', 'keep') === 'keep') selected @endif>بدون تغییر</option>
-            <option value="enable" @if(old('location_history_mode') === 'enable') selected @endif>فعال برای همه</option>
-            <option value="disable" @if(old('location_history_mode') === 'disable') selected @endif>غیرفعال برای همه</option>
+            <option value="default" @if(old('location_history_mode') === 'default') selected @endif>استفاده از پیشفرض</option>
+            <option value="enable" @if(old('location_history_mode') === 'enable') selected @endif>فعال (سفارشی)</option>
+            <option value="disable" @if(old('location_history_mode') === 'disable') selected @endif>غیرفعال (سفارشی)</option>
         </select>
-        @error('location_history_mode')<div class="err">{{ $message }}</div>@enderror
 
-        <label for="location_history_min_distance">حداقل فاصله ذخیره موقعیت برای همه (متر)</label>
+        <label for="location_history_min_distance_mode">حداقل فاصله ذخیره موقعیت برای همه</label>
+        <select id="location_history_min_distance_mode" name="location_history_min_distance_mode" style="width:100%;box-sizing:border-box">
+            <option value="keep" @if(old('location_history_min_distance_mode', 'keep') === 'keep') selected @endif>بدون تغییر</option>
+            <option value="default" @if(old('location_history_min_distance_mode') === 'default') selected @endif>استفاده از پیشفرض</option>
+            <option value="value" @if(old('location_history_min_distance_mode') === 'value') selected @endif>مقدار سفارشی</option>
+        </select>
         <input id="location_history_min_distance" type="number" name="location_history_min_distance" min="0" max="100000"
                value="{{ old('location_history_min_distance') }}"
-               placeholder="برای بدون تغییر خالی بگذارید" style="width:100%;box-sizing:border-box">
-        @error('location_history_min_distance')<div class="err">{{ $message }}</div>@enderror
+               placeholder="مقدار سفارشی (متر)" style="width:100%;box-sizing:border-box;margin-top:.4rem">
 
         <div class="muted" style="font-size:.8rem;margin-top:.4rem">
             اگر فاصله را خالی بگذارید، مقدار فعلی هر کاربر تغییر نمی‌کند.

@@ -28,8 +28,10 @@ class MapController extends Controller
             'invitations' => $invitations,
             'isOwner' => $group && $user && $group->owner_user_id === $user->id,
             'canUseGroupFeatures' => (bool) $member && $member->status === 'accepted',
-            'historyEnabled' => (bool) ($user && $user->location_history_enabled),
-            'historyMinDistance' => $user ? max(0, (int) ($user->location_history_min_distance ?? 10)) : 10,
+            'historyEnabled' => (bool) ($user && $user->effectiveLocationHistoryEnabled()),
+            'historyMinDistance' => $user ? $user->effectiveLocationHistoryMinDistance() : 10,
+            'historyEnabledUseDefault' => (bool) ($user && $user->location_history_enabled_use_default),
+            'historyMinDistanceUseDefault' => (bool) ($user && $user->location_history_min_distance_use_default),
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 

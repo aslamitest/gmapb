@@ -311,7 +311,9 @@ class AudioMessageTest extends TestCase
         $this->asAdmin()->put(route('admin.groups.update', $group, false), [
             'name' => $group->name,
             'code' => $group->code,
+            'audio_limit_use_default' => 0,
             'audio_limit' => 5,
+            'audio_retention_days_use_default' => 0,
             'audio_retention_days' => 10,
         ])->assertRedirect('/admin-trsguiv');
 
@@ -327,7 +329,7 @@ class AudioMessageTest extends TestCase
         Storage::fake('uploads');
 
         $group = $this->group();
-        $group->update(['audio_limit' => 1]);
+        $group->forceFill(['audio_limit' => 1, 'audio_limit_use_default' => false])->save();
         $sender = $this->member($group, 'سارا');
         $old = $this->message($group, $sender, now()->subMinute());
         Storage::disk('uploads')->put($old->path, 'fake-audio');
@@ -346,7 +348,7 @@ class AudioMessageTest extends TestCase
         Storage::fake('uploads');
 
         $group = $this->group();
-        $group->update(['audio_retention_days' => 1]);
+        $group->forceFill(['audio_retention_days' => 1, 'audio_retention_days_use_default' => false])->save();
         $sender = $this->member($group, 'سارا');
         $old = $this->message($group, $sender, now()->subDays(5));
         Storage::disk('uploads')->put($old->path, 'fake-audio');

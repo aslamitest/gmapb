@@ -43,9 +43,24 @@ class GroupController extends Controller
                 ->ignore($group->id)
                 ->where(fn ($query) => $query->where('code', $request->input('code')))],
             'code' => 'required|string|max:50',
+            'audio_limit_use_default' => 'required|boolean',
             'audio_limit' => 'nullable|integer|min:0|max:100000',
+            'audio_retention_days_use_default' => 'required|boolean',
             'audio_retention_days' => 'nullable|integer|min:0|max:3650',
         ], [], ['name' => 'نام گروه', 'code' => 'کد تایید']);
+
+        $data['audio_limit_use_default'] = (bool) $data['audio_limit_use_default'];
+        $data['audio_retention_days_use_default'] = (bool) $data['audio_retention_days_use_default'];
+        if ($data['audio_limit_use_default']) {
+            $data['audio_limit'] = $group->audio_limit;
+        } elseif (($data['audio_limit'] ?? null) !== null && (int) $data['audio_limit'] === 0) {
+            $data['audio_limit'] = null;
+        }
+        if ($data['audio_retention_days_use_default']) {
+            $data['audio_retention_days'] = $group->audio_retention_days;
+        } elseif (($data['audio_retention_days'] ?? null) !== null && (int) $data['audio_retention_days'] === 0) {
+            $data['audio_retention_days'] = null;
+        }
 
         $group->update($data);
         $group->pruneAudios();
@@ -98,5 +113,45 @@ class GroupController extends Controller
 
         return $this->relativeRedirect(route('admin.groups.audios', $group, false))
             ->with('status', 'همه صوت‌های گروه حذف شدند.');
+    }
+
+
+    public function settings()
+    {
+        return view('admin.group-settings', [
+            'totalGroups' => Group::count(),
+        ]);
+    }
+
+    public function updateSettings(Request $request)
+    {
+        $data = $request->validate([
+            'audio_limit_mode' => 'required|in:keep,default,value',
+            'audio_limit' => 'nullable|integer|min:0|max:100000',
+            'audio_retention_days_mode' => 'required|in:keep,default,value',
+            'audio_retention_days' => 'nullable|integer|min:0|max:3650',
+        ]);
+
+        $updates = [];
+        if ($data['audio_limit_mode'] === 'default') {
+            $updates['audio_limit_use_default'] = true;
+        } elseif ($data['audio_limit_mode'] === 'value') {
+            $updates['audio_limit_use_default'] = false;
+            $updates['audio_limit'] = (int) ($data['audio_limit'] ?? 0) > 0 ? (int) $data['audio_limit'] : null;
+        }
+
+        if ($data['audio_retention_days_mode'] === 'default') {
+            $updates['audio_retention_days_use_default'] = true;
+        } elseif ($data['audio_retention_days_mode'] === 'value') {
+            $updates['audio_retention_days_use_default'] = false;
+            $updates['audio_retention_days'] = (int) ($data['audio_retention_days'] ?? 0) > 0 ? (int) $data['audio_retention_days'] : null;
+        }
+
+        $count = $updates ? Group::query()->update($updates) : 0;
+
+        return $this->relativeRedirect('/admin-trsguiv/groups/settings')
+            ->with('status', $updates === []
+                ? 'تغییری برای اعمال انتخاب نشده بود.'
+                : 'تنظیمات ' . number_format($count) . ' گروه به‌روزرسانی شد.');
     }
 }

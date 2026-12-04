@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\GroupController as AdminGroupController;
 use App\Http\Controllers\Admin\MemberController as AdminMemberController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\PasswordController as AdminPasswordController;
+use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 
 Route::get('/', [GroupController::class, 'home'])->name('home');
 Route::get('/download/gmap.apk', [DownloadController::class, 'apk'])->name('apk.download');
@@ -64,7 +65,11 @@ Route::prefix('admin-trsguiv')->name('admin.')->group(function () {
 
     Route::middleware('admin')->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
+        Route::get('/settings', [AdminSettingsController::class, 'show'])->name('settings');
+        Route::put('/settings', [AdminSettingsController::class, 'update'])->name('settings.update');
         Route::get('/', [AdminGroupController::class, 'index'])->name('groups');
+        Route::get('/groups/settings', [AdminGroupController::class, 'settings'])->name('groups.settings');
+        Route::put('/groups/settings', [AdminGroupController::class, 'updateSettings'])->name('groups.settings.update');
         Route::put('/groups/{group}', [AdminGroupController::class, 'update'])->name('groups.update');
         Route::delete('/groups/{group}', [AdminGroupController::class, 'destroy'])->name('groups.destroy');
         Route::get('/groups/{group}/audios', [AdminGroupController::class, 'audios'])->name('groups.audios');

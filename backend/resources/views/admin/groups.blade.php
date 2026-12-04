@@ -3,7 +3,7 @@
 @section('title', 'گروه‌ها')
 
 @section('content')
-    <h1>گروه‌ها</h1>
+    <h1>گروه‌ها <a href="{{ route('admin.groups.settings', [], false) }}" style="font-size:.85rem;font-weight:normal">(تنظیمات همه گروه‌ها)</a></h1>
 
     @if(session('status'))
         <div class="ok">{{ session('status') }}</div>
@@ -37,8 +37,20 @@
                                 @method('PUT')
                                 <label>نام<input type="text" name="name" value="{{ $group->name }}" required></label>
                                 <label>کد<input type="text" name="code" value="{{ $group->code }}" required></label>
-                                <label>حداکثر تعداد صوت<input type="number" name="audio_limit" min="0" value="{{ $group->audio_limit }}" placeholder="نامحدود"></label>
-                                <label>حداکثر نگهداری (روز)<input type="number" name="audio_retention_days" min="0" value="{{ $group->audio_retention_days }}" placeholder="نامحدود"></label>
+                                <label>حداکثر تعداد صوت
+                                    <select name="audio_limit_use_default">
+                                        <option value="1" @if($group->audio_limit_use_default) selected @endif>پیشفرض</option>
+                                        <option value="0" @if(!$group->audio_limit_use_default) selected @endif>سفارشی</option>
+                                    </select>
+                                    <input type="number" name="audio_limit" min="0" value="{{ $group->audio_limit }}" placeholder="نامحدود (در سفارشی 0=نامحدود)">
+                                </label>
+                                <label>حداکثر نگهداری (روز)
+                                    <select name="audio_retention_days_use_default">
+                                        <option value="1" @if($group->audio_retention_days_use_default) selected @endif>پیشفرض</option>
+                                        <option value="0" @if(!$group->audio_retention_days_use_default) selected @endif>سفارشی</option>
+                                    </select>
+                                    <input type="number" name="audio_retention_days" min="0" value="{{ $group->audio_retention_days }}" placeholder="نامحدود (در سفارشی 0=نامحدود)">
+                                </label>
                                 <button type="submit">ذخیره</button>
                             </form>
 

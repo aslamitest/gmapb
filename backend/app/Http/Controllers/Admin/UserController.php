@@ -104,15 +104,25 @@ class UserController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:100',
-            'location_history_enabled' => 'required|boolean',
-            'location_history_min_distance' => 'required|integer|min:0|max:100000',
+            'location_history_enabled_use_default' => 'required|boolean',
+            'location_history_enabled' => 'nullable|boolean',
+            'location_history_min_distance_use_default' => 'required|boolean',
+            'location_history_min_distance' => 'nullable|integer|min:0|max:100000',
         ], [], [
             'name' => 'نام',
             'location_history_enabled' => 'وضعیت ذخیره موقعیت',
             'location_history_min_distance' => 'حداقل فاصله ذخیره موقعیت',
         ]);
 
-        $data['location_history_enabled'] = (bool) $data['location_history_enabled'];
+        $data['location_history_enabled_use_default'] = (bool) $data['location_history_enabled_use_default'];
+        $data['location_history_min_distance_use_default'] = (bool) $data['location_history_min_distance_use_default'];
+        $data['location_history_enabled'] = $data['location_history_enabled_use_default']
+            ? (bool) $user->location_history_enabled
+            : (bool) ($data['location_history_enabled'] ?? false);
+        $data['location_history_min_distance'] = $data['location_history_min_distance_use_default']
+            ? (int) ($user->location_history_min_distance ?? 10)
+            : (int) ($data['location_history_min_distance'] ?? 10);
+
         $user->update($data);
 
         return $this->relativeRedirect('/admin-trsguiv/users/' . $user->id)
@@ -123,14 +133,15 @@ class UserController extends Controller
     {
         return view('admin.user-settings', [
             'totalUsers' => User::count(),
-            'enabledUsers' => User::where('location_history_enabled', true)->count(),
+            'enabledUsers' => User::get()->filter(fn($u) => $u->effectiveLocationHistoryEnabled())->count(),
         ]);
     }
 
     public function updateSettings(Request $request)
     {
         $data = $request->validate([
-            'location_history_mode' => 'required|in:keep,enable,disable',
+            'location_history_mode' => 'required|in:keep,default,enable,disable',
+            'location_history_min_distance_mode' => 'required|in:keep,default,value',
             'location_history_min_distance' => 'nullable|integer|min:0|max:100000',
         ], [], [
             'location_history_mode' => 'وضعیت ذخیره موقعیت',
@@ -138,13 +149,21 @@ class UserController extends Controller
         ]);
 
         $updates = [];
-        if ($data['location_history_mode'] === 'enable') {
+        if ($data['location_history_mode'] === 'default') {
+            $updates['location_history_enabled_use_default'] = true;
+        } elseif ($data['location_history_mode'] === 'enable') {
+            $updates['location_history_enabled_use_default'] = false;
             $updates['location_history_enabled'] = true;
         } elseif ($data['location_history_mode'] === 'disable') {
+            $updates['location_history_enabled_use_default'] = false;
             $updates['location_history_enabled'] = false;
         }
-        if ($data['location_history_min_distance'] !== null) {
-            $updates['location_history_min_distance'] = (int) $data['location_history_min_distance'];
+
+        if ($data['location_history_min_distance_mode'] === 'default') {
+            $updates['location_history_min_distance_use_default'] = true;
+        } elseif ($data['location_history_min_distance_mode'] === 'value') {
+            $updates['location_history_min_distance_use_default'] = false;
+            $updates['location_history_min_distance'] = (int) ($data['location_history_min_distance'] ?? 10);
         }
 
         $count = 0;

@@ -41,8 +41,10 @@
 <body>
 <nav id="nav">
     <a href="{{ route('admin.groups', [], false) }}">گروه‌ها</a>
+    <a href="{{ route('admin.groups.settings', [], false) }}">تنظیمات گروه‌ها</a>
     <a href="{{ route('admin.users', [], false) }}">کاربران</a>
     <a href="{{ route('admin.users.settings', [], false) }}">تنظیمات کاربران</a>
+    <a href="{{ route('admin.settings', [], false) }}">تنظیمات پیشفرض</a>
     <a href="{{ route('admin.members', [], false) }}">همه اعضا</a>
     <a href="{{ route('admin.password', [], false) }}">رمز عبور</a>
     <span class="grow"></span>

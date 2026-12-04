@@ -48,18 +48,25 @@
             <input id="name" type="text" name="name" value="{{ old('name', $user->name) }}" required style="width:100%;box-sizing:border-box">
             @error('name')<div class="err">{{ $message }}</div>@enderror
 
-            <label for="location_history_enabled" style="display:block;margin:.8rem 0 .3rem;color:#94a3b8;font-size:.9rem">ذخیره موقعیت</label>
-            <select id="location_history_enabled" name="location_history_enabled" style="width:100%;box-sizing:border-box">
+            <label style="display:block;margin:.8rem 0 .3rem;color:#94a3b8;font-size:.9rem">ذخیره موقعیت</label>
+            <select name="location_history_enabled_use_default" style="width:100%;box-sizing:border-box">
+                <option value="1" @if((string) old('location_history_enabled_use_default', (int) $user->location_history_enabled_use_default) === '1') selected @endif>استفاده از پیشفرض</option>
+                <option value="0" @if((string) old('location_history_enabled_use_default', (int) $user->location_history_enabled_use_default) === '0') selected @endif>سفارشی</option>
+            </select>
+            <select name="location_history_enabled" style="width:100%;box-sizing:border-box;margin-top:.4rem">
                 <option value="1" @if((string) old('location_history_enabled', (int) $user->location_history_enabled) === '1') selected @endif>فعال</option>
                 <option value="0" @if((string) old('location_history_enabled', (int) $user->location_history_enabled) === '0') selected @endif>غیرفعال</option>
             </select>
-            @error('location_history_enabled')<div class="err">{{ $message }}</div>@enderror
 
-            <label for="location_history_min_distance" style="display:block;margin:.8rem 0 .3rem;color:#94a3b8;font-size:.9rem">حداقل فاصله ذخیره موقعیت (متر)</label>
-            <input id="location_history_min_distance" type="number" name="location_history_min_distance" min="0" max="100000"
+            <label style="display:block;margin:.8rem 0 .3rem;color:#94a3b8;font-size:.9rem">حداقل فاصله ذخیره موقعیت (متر)</label>
+            <select name="location_history_min_distance_use_default" style="width:100%;box-sizing:border-box">
+                <option value="1" @if((string) old('location_history_min_distance_use_default', (int) $user->location_history_min_distance_use_default) === '1') selected @endif>استفاده از پیشفرض</option>
+                <option value="0" @if((string) old('location_history_min_distance_use_default', (int) $user->location_history_min_distance_use_default) === '0') selected @endif>سفارشی</option>
+            </select>
+            <input type="number" name="location_history_min_distance" min="0" max="100000"
                    value="{{ old('location_history_min_distance', $user->location_history_min_distance ?? 10) }}"
-                   required style="width:100%;box-sizing:border-box">
-            @error('location_history_min_distance')<div class="err">{{ $message }}</div>@enderror
+                   style="width:100%;box-sizing:border-box;margin-top:.4rem">
+            <div class="muted" style="font-size:.75rem;margin-top:.3rem">مقدار موثر فعلی: {{ $user->effectiveLocationHistoryMinDistance() }} متر</div>
 
             <div style="margin-top:1rem">
                 <button type="submit">ذخیره تنظیمات</button>

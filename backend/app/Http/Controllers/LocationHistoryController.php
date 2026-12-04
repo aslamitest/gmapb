@@ -12,10 +12,14 @@ class LocationHistoryController extends Controller
     public function toggle(Request $request)
     {
         $user = Auth::user();
-        $user->forceFill(['location_history_enabled' => !$user->location_history_enabled])->save();
+        $next = !$user->effectiveLocationHistoryEnabled();
+        $user->forceFill([
+            'location_history_enabled' => $next,
+            'location_history_enabled_use_default' => false,
+        ])->save();
 
         return $this->relativeRedirect(route('map.page', [], false))
-            ->with('status', $user->location_history_enabled
+            ->with('status', $next
                 ? 'ذخیره‌ی موقعیت با تاریخ و ساعت فعال شد.'
                 : 'ذخیره‌ی موقعیت غیرفعال شد.');
     }
@@ -23,7 +27,7 @@ class LocationHistoryController extends Controller
     public function storePoint(Request $request)
     {
         $user = Auth::user();
-        if (!$user->location_history_enabled) {
+        if (!$user->effectiveLocationHistoryEnabled()) {
             return response()->json(['stored' => false, 'enabled' => false]);
         }
 
