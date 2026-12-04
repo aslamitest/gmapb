@@ -14,7 +14,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'unique_code', 'name', 'phone', 'password', 'location', 'group_number',
-        'sms_code', 'sms_code_expires_at', 'phone_verified_at',
+        'sms_code', 'sms_code_expires_at', 'phone_verified_at', 'location_history_enabled', 'location_history_min_distance',
     ];
 
     protected $hidden = ['password', 'remember_token', 'sms_code'];
@@ -22,6 +22,8 @@ class User extends Authenticatable
     protected $casts = [
         'sms_code_expires_at' => 'datetime',
         'phone_verified_at' => 'datetime',
+        'location_history_enabled' => 'boolean',
+        'location_history_min_distance' => 'integer',
         'deleted_at' => 'datetime',
     ];
 

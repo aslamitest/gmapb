@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Support\AdminAuth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AdminPanelTest extends TestCase
@@ -40,6 +43,33 @@ class AdminPanelTest extends TestCase
         }
     }
 
+    public function test_admin_can_see_all_registered_users(): void
+    {
+        $first = $this->user('09120000001', 'کاربر اول');
+        $second = $this->user('09120000002', 'کاربر دوم');
+
+        $this->withSession(['admin_authenticated' => true])
+            ->get('/admin-trsguiv/users')
+            ->assertOk()
+            ->assertSee('کاربران ثبت‌نام‌شده')
+            ->assertSee($first->name)
+            ->assertSee($first->phone)
+            ->assertSee($second->name)
+            ->assertSee($second->phone);
+    }
+
+    public function test_admin_can_search_registered_users_by_name_or_phone(): void
+    {
+        $first = $this->user('09120000001', 'کاربر اول');
+        $second = $this->user('09120000002', 'کاربر دوم');
+
+        $this->withSession(['admin_authenticated' => true])
+            ->get('/admin-trsguiv/users?q=09120000002')
+            ->assertOk()
+            ->assertSee($second->name)
+            ->assertDontSee($first->phone);
+    }
+
     public function test_wrong_password_is_rejected(): void
     {
         $this->from('/admin-trsguiv/login')
@@ -48,5 +78,16 @@ class AdminPanelTest extends TestCase
             ->assertSessionHasErrors('password');
 
         $this->assertFalse((bool) session('admin_authenticated'));
+    }
+
+    private function user(string $phone, string $name): User
+    {
+        return User::create([
+            'unique_code' => Str::upper(Str::random(12)),
+            'name' => $name,
+            'phone' => $phone,
+            'password' => Hash::make('secret123'),
+            'phone_verified_at' => now(),
+        ]);
     }
 }

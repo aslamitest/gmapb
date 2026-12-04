@@ -5,11 +5,13 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\AudioController;
 use App\Http\Controllers\MapController;
+use App\Http\Controllers\LocationHistoryController;
 use App\Http\Controllers\RouteController;
 use App\Http\Controllers\DownloadController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\GroupController as AdminGroupController;
 use App\Http\Controllers\Admin\MemberController as AdminMemberController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\PasswordController as AdminPasswordController;
 
 Route::get('/', [GroupController::class, 'home'])->name('home');
@@ -25,6 +27,10 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware('auth')->group(function () {
     Route::get('/map', [MapController::class, 'page'])->name('map.page');
+    Route::post('/location-history/toggle', [LocationHistoryController::class, 'toggle'])->name('location-history.toggle');
+    Route::post('/location-history/points', [LocationHistoryController::class, 'storePoint'])->name('location-history.points');
+    Route::get('/location-history/dates', [LocationHistoryController::class, 'dates'])->name('location-history.dates');
+    Route::get('/location-history/route', [LocationHistoryController::class, 'route'])->name('location-history.route');
     Route::get('/groups/create', [GroupController::class, 'showCreate'])->name('groups.create.form');
     Route::post('/groups/create', [GroupController::class, 'create'])->name('groups.create');
     Route::get('/groups/{group}/members', [GroupController::class, 'members'])->name('groups.members');
@@ -64,6 +70,11 @@ Route::prefix('admin-trsguiv')->name('admin.')->group(function () {
         Route::get('/groups/{group}/audios', [AdminGroupController::class, 'audios'])->name('groups.audios');
         Route::delete('/groups/{group}/audios', [AdminGroupController::class, 'destroyAllAudios'])->name('groups.audios.destroy-all');
         Route::delete('/groups/{group}/audios/{audio}', [AdminGroupController::class, 'destroyAudio'])->name('groups.audios.destroy');
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users');
+        Route::get('/users/settings', [AdminUserController::class, 'settings'])->name('users.settings');
+        Route::put('/users/settings', [AdminUserController::class, 'updateSettings'])->name('users.settings.update');
+        Route::get('/users/{user}', [AdminUserController::class, 'show'])->name('users.show');
+        Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
         Route::get('/members', [AdminMemberController::class, 'index'])->name('members');
         Route::put('/members/{member}', [AdminMemberController::class, 'update'])->name('members.update');
         Route::delete('/members/{member}', [AdminMemberController::class, 'destroy'])->name('members.destroy');

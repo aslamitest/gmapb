@@ -39,6 +39,10 @@
         .drawer-exit { background:#7f1d1d; color:#fff; border:0; border-radius:8px; padding:.5rem .9rem;
                        cursor:pointer; font-size:.9rem; font-family:inherit; width:100%; }
         .drawer-title { margin:0; font-size:.85rem; color:#94a3b8; font-weight:600; }
+        .history-date { text-align:right; background:#1e293b; color:#e2e8f0; border:1px solid #334155;
+                        border-radius:8px; padding:.45rem .6rem; cursor:pointer; font-family:inherit;
+                        font-size:.82rem; }
+        .history-date:hover { background:#334155; }
         .modal-actions { display:flex; gap:6px; margin-top:.8rem; }
         .modal-actions button { flex:1; background:#1e293b; color:#e2e8f0; border:1px solid #334155;
                              border-radius:8px; padding:.5rem .4rem; cursor:pointer;
@@ -117,10 +121,12 @@
         #voice-panel-toggle { display:flex; align-items:center; gap:.4rem; flex:1; min-width:0; box-sizing:border-box;
                               padding:.5rem .65rem; background:transparent; border:0; color:#fff;
                               font-family:inherit; font-size:.85rem; cursor:pointer; text-align:start; }
-        #voice-autoplay { flex:none; border:1px solid #334155; background:#1e293b; color:#cbd5e1;
+        #voice-autoplay { flex:none; border:1px solid #475569; background:#1e293b; color:#94a3b8;
                           border-radius:999px; padding:.25rem .5rem; font-size:.7rem; font-family:inherit;
                           cursor:pointer; white-space:nowrap; }
-        #voice-autoplay.on { background:#166534; border-color:#22c55e; color:#fff; }
+        #voice-autoplay[data-mode="auto"] { background:#166534; border-color:#22c55e; color:#fff; }
+        #voice-autoplay[data-mode="alert"] { background:#92400e; border-color:#f59e0b; color:#fff; }
+        #voice-autoplay[data-mode="silent"] { background:#1e293b; border-color:#475569; color:#94a3b8; }
         #voice-latest-play { flex:none; width:26px; height:26px; border-radius:50%; background:#ef4444;
                              color:#fff; border:0; cursor:pointer; font-size:12px; display:flex;
                              align-items:center; justify-content:center; margin-inline-end:.4rem; }
@@ -218,6 +224,7 @@
     </div>
 
     @if($user)
+        <form method="POST" action="{{ route('logout', [], false) }}" style="margin:0" onsubmit="return confirm('از حساب خود خارج شوید؟')">@csrf<button type="submit" class="drawer-exit">خروج از حساب</button></form>
         <div class="drawer-info">
             <span>شما: {{ $user->name }} @if($user->phone) ({{ $user->phone }}) @endif</span>
             @if($group)<span class="pill">تعداد اعضا: <span id="count">0</span></span><span class="pill">کد تایید: {{ $group->code }}</span>@endif
@@ -233,6 +240,32 @@
             <div class="drawer-info"><span class="pill">هنوز عضو گروه فعالی نیستید. موقعیت خود را میبینید.</span></div>
             <a class="btn primary" href="{{ route('groups.create.form', [], false) }}" style="display:block;padding:.7rem .9rem;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;text-align:center">ایجاد گروه</a>
         @endif
+
+        <section style="margin-top:.6rem">
+            <h3 class="drawer-title">ذخیره موقعیت من</h3>
+            <form method="POST" action="{{ route('location-history.toggle', [], false) }}" style="margin:.45rem 0 0">
+                @csrf
+                <button type="submit" style="width:100%;padding:.55rem .6rem;border-radius:8px;border:1px solid {{ $historyEnabled ? '#7f1d1d' : '#2563eb' }};background:{{ $historyEnabled ? '#7f1d1d' : '#2563eb' }};color:#fff;cursor:pointer;font-family:inherit;font-size:.85rem">
+                    {{ $historyEnabled ? 'غیرفعال کردن ذخیره موقعیت' : 'فعال کردن ذخیره موقعیت' }}
+                </button>
+            </form>
+            <div style="font-size:.78rem;color:#94a3b8;margin-top:.35rem">
+                @if($historyEnabled)
+                    فعال است؛ موقعیت جدید فقط اگر بیش از <span id="history-min-label">{{ $historyMinDistance }}</span> متر از قبلی فاصله داشته باشد ذخیره می‌شود.
+                @else
+                    با فعال کردن، موقعیت‌ها همراه تاریخ و ساعت روی سرور ذخیره می‌شوند.
+                @endif
+            </div>
+        </section>
+
+        <section style="margin-top:.6rem">
+            <h3 class="drawer-title">تاریخچه موقعیت‌ها</h3>
+            <div id="history-dates" style="display:flex;flex-direction:column;gap:.35rem;margin-top:.45rem">
+                <div class="mut" style="font-size:.8rem;color:#94a3b8">در حال بارگذاری…</div>
+            </div>
+            <div id="history-info" style="font-size:.78rem;color:#cbd5e1;margin-top:.35rem"></div>
+            <button type="button" id="history-clear" style="display:none;margin-top:.35rem;width:100%;padding:.45rem;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;font-family:inherit;font-size:.8rem">پاک کردن مسیر تاریخچه</button>
+        </section>
 
         @if(isset($invitations) && $invitations->count())
             <section>
@@ -292,14 +325,13 @@
                     <button type="button" id="voice-panel-toggle" aria-expanded="false" aria-controls="voice-list">
                         <span class="ttl">صداهای ارسالی</span><span class="count" id="voice-count">۰</span><span class="caret" aria-hidden="true"></span>
                     </button>
-                    <button type="button" id="voice-autoplay" aria-pressed="true" title="پخش خودکار صوت‌های جدید">خودکار</button>
+                    <button type="button" id="voice-autoplay" data-mode="auto" title="حالت پخش صوت: خودکار — برای تغییر کلیک کنید">خودکار</button>
                     <button type="button" id="voice-latest-play" title="پخش آخرین صوت" aria-label="پخش آخرین صوت" disabled>▶</button>
                 </div>
                 <div id="voice-list"><div class="mut" id="voice-empty">هنوز صدایی ارسال نشده است.</div><div id="voice-items"></div></div>
             </div>
         </div>
         <section @if(!($canUseGroupFeatures && $group)) style="display:none" @endif><h3 class="drawer-title">لیست اعضای گروه</h3><div id="legend"></div></section>
-        <form method="POST" action="{{ route('logout', [], false) }}" style="margin:0">@csrf<button type="submit" class="drawer-exit">خروج از حساب</button></form>
     @endif
 
     <section>
@@ -360,6 +392,11 @@
     const ROUTE_GEOM_URL = @json($group ? route('group.route.geometry', $group, false) : null);
     const ROUTE_STREETS_URL = @json($group ? route('group.route.streets', $group, false) : null);
     const ROUTE_CLEAR_URL = @json($group ? route('group.route.clear', $group, false) : null);
+    const HISTORY_STORE_URL = @json(route('location-history.points', [], false));
+    const HISTORY_DATES_URL = @json(route('location-history.dates', [], false));
+    const HISTORY_ROUTE_URL = @json(route('location-history.route', [], false));
+    const HISTORY_ENABLED = @json((bool)($historyEnabled ?? false));
+    const HISTORY_MIN_DISTANCE = @json((int)($historyMinDistance ?? 10));
     const AUDIO_INDEX_URL = @json($group ? route('group.audio.index', $group, false) : null);
     const AUDIO_UPLOAD_URL = @json($group ? route('group.audio.upload', $group, false) : null);
     const SELF_ID = @json($member ? $member->id : null);
@@ -492,6 +529,7 @@
     const QUICK_PLAY = document.getElementById('quick-play');
     const AUTOPLAY_BTN = document.getElementById('voice-autoplay');
     const AUTOPLAY_KEY = 'gmap.audioauto.' + @json($group ? $group->id : 0);
+    const AUDIO_MODE_KEY = 'gmap.audiomode.' + @json($group ? $group->id : 0);
     let voiceCollapsed = true;
     let latestAudio = null;
     let currentAudio = null;
@@ -560,17 +598,54 @@
         if (!queuePlaying) playNextQueued();
     }
 
-    let autoplayEnabled = lsGet(AUTOPLAY_KEY) !== false;
-    function setAutoplay(on) {
-        autoplayEnabled = !!on;
-        AUTOPLAY_BTN.classList.toggle('on', autoplayEnabled);
-        AUTOPLAY_BTN.setAttribute('aria-pressed', autoplayEnabled ? 'true' : 'false');
-        lsSet(AUTOPLAY_KEY, autoplayEnabled);
+    const AUDIO_MODES = ['auto', 'alert', 'silent'];
+    const AUDIO_MODE_LABELS = { auto: 'خودکار', alert: 'هشدار', silent: 'سکوت' };
+
+    function loadAudioMode() {
+        const stored = lsGet(AUDIO_MODE_KEY);
+        if (AUDIO_MODES.includes(stored)) return stored;
+        return lsGet(AUTOPLAY_KEY) === false ? 'silent' : 'auto';
     }
-    setAutoplay(autoplayEnabled);
+
+    let audioMode = loadAudioMode();
+    function setAudioMode(mode) {
+        audioMode = AUDIO_MODES.includes(mode) ? mode : 'auto';
+        const label = AUDIO_MODE_LABELS[audioMode];
+        AUTOPLAY_BTN.textContent = label;
+        AUTOPLAY_BTN.dataset.mode = audioMode;
+        AUTOPLAY_BTN.title = 'حالت پخش صوت: ' + label + ' — برای تغییر کلیک کنید';
+        AUTOPLAY_BTN.setAttribute('aria-label', AUTOPLAY_BTN.title);
+        lsSet(AUDIO_MODE_KEY, audioMode);
+        lsDel(AUTOPLAY_KEY);
+    }
+
+    function playAlertBeep() {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!playAlertBeep.ctx) playAlertBeep.ctx = new Ctx();
+            const ctx = playAlertBeep.ctx;
+            if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const at = ctx.currentTime;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, at);
+            gain.gain.setValueAtTime(0.0001, at);
+            gain.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(at);
+            osc.stop(at + 0.24);
+        } catch (_) {}
+    }
+
+    setAudioMode(audioMode);
     AUTOPLAY_BTN.addEventListener('click', function (e) {
         e.stopPropagation();
-        setAutoplay(!autoplayEnabled);
+        const next = AUDIO_MODES[(AUDIO_MODES.indexOf(audioMode) + 1) % AUDIO_MODES.length];
+        setAudioMode(next);
     });
 
     function setLatestAudio(messages) {
@@ -884,11 +959,14 @@
                     const byTime = audioTime(a) - audioTime(b);
                     return byTime !== 0 ? byTime : Number(a.id) - Number(b.id);
                 });
+                let shouldBeep = false;
                 fresh.forEach(function (msg) {
                     showVoiceToast(msg);
-                    if (autoplayEnabled) enqueueAudioMessage(msg);
-                    else rememberAudio(msg);
+                    rememberAudio(msg);
+                    if (audioMode === 'auto') enqueueAudioMessage(msg);
+                    else if (audioMode === 'alert') shouldBeep = true;
                 });
+                if (shouldBeep) playAlertBeep();
                 if (messages.length) loadVoiceList();
             } catch (_) { /* ignore network errors */ }
         }
@@ -1169,6 +1247,135 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
     const routeLayer = L.layerGroup().addTo(map);
     const onRouteLayer = L.layerGroup().addTo(map);
     const pickLayer = L.layerGroup().addTo(map);
+    const historyLayer = L.layerGroup().addTo(map);
+
+    const HISTORY_DATES = document.getElementById('history-dates');
+    const HISTORY_INFO = document.getElementById('history-info');
+    const HISTORY_CLEAR = document.getElementById('history-clear');
+    let historyDatesLoading = false;
+    let historyDatesRefreshTimer = null;
+    let lastHistoryPoint = null;
+
+    function formatHistoryDate(date) {
+        try {
+            const d = new Date(date + 'T12:00:00');
+            if (isNaN(d.getTime())) return date;
+            return new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(d);
+        } catch (_) {
+            return date;
+        }
+    }
+
+    function renderHistoryDates(dates) {
+        if (!HISTORY_DATES) return;
+        HISTORY_DATES.textContent = '';
+        if (!dates.length) {
+            const empty = document.createElement('div');
+            empty.style.fontSize = '.8rem';
+            empty.style.color = '#94a3b8';
+            empty.textContent = 'هنوز موقعیتی ذخیره نشده است.';
+            HISTORY_DATES.appendChild(empty);
+            return;
+        }
+        dates.forEach(item => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'history-date';
+            button.textContent = formatHistoryDate(item.date) + ' — ' + faNum(item.points) + ' نقطه';
+            button.addEventListener('click', () => loadHistoryRoute(item.date));
+            HISTORY_DATES.appendChild(button);
+        });
+    }
+
+    async function loadHistoryDates() {
+        if (!HISTORY_DATES || historyDatesLoading) return;
+        historyDatesLoading = true;
+        try {
+            const res = await fetch(HISTORY_DATES_URL + '?t=' + Date.now(), {
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store'
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            renderHistoryDates(Array.isArray(data.dates) ? data.dates : []);
+        } catch (_) {
+            HISTORY_DATES.textContent = 'خطا در دریافت تاریخ‌ها.';
+        } finally {
+            historyDatesLoading = false;
+        }
+    }
+
+    function scheduleHistoryDatesRefresh() {
+        if (historyDatesRefreshTimer) return;
+        historyDatesRefreshTimer = setTimeout(() => {
+            historyDatesRefreshTimer = null;
+            loadHistoryDates();
+        }, 10000);
+    }
+
+    function clearHistoryRoute() {
+        historyLayer.clearLayers();
+        if (HISTORY_INFO) HISTORY_INFO.textContent = '';
+        if (HISTORY_CLEAR) HISTORY_CLEAR.style.display = 'none';
+    }
+
+    async function loadHistoryRoute(date) {
+        try {
+            if (HISTORY_INFO) HISTORY_INFO.textContent = 'در حال بارگذاری مسیر…';
+            const res = await fetch(HISTORY_ROUTE_URL + '?date=' + encodeURIComponent(date) + '&t=' + Date.now(), {
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store'
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            const points = (Array.isArray(data.points) ? data.points : [])
+                .map(p => [Number(p.lat), Number(p.lng)])
+                .filter(p => isFinite(p[0]) && isFinite(p[1]));
+
+            clearHistoryRoute();
+            if (!points.length) {
+                if (HISTORY_INFO) HISTORY_INFO.textContent = 'برای این تاریخ موقعیتی ثبت نشده است.';
+                return;
+            }
+
+            L.polyline(points, { color: '#f59e0b', weight: 4, opacity: .9 }).addTo(historyLayer);
+            L.circleMarker(points[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#16a34a', fillOpacity: 1 })
+                .addTo(historyLayer).bindPopup('شروع');
+            L.circleMarker(points[points.length - 1], { radius: 6, color: '#fff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 })
+                .addTo(historyLayer).bindPopup('پایان');
+
+            if (points.length === 1) map.setView(points[0], Math.max(map.getZoom(), 16));
+            else map.fitBounds(L.latLngBounds(points).pad(0.2));
+
+            if (HISTORY_INFO) HISTORY_INFO.textContent = formatHistoryDate(date) + ' — ' + faNum(points.length) + ' نقطه';
+            if (HISTORY_CLEAR) HISTORY_CLEAR.style.display = 'block';
+            setDrawer(false);
+        } catch (_) {
+            if (HISTORY_INFO) HISTORY_INFO.textContent = 'خطا در دریافت مسیر این تاریخ.';
+        }
+    }
+
+    if (HISTORY_CLEAR) HISTORY_CLEAR.addEventListener('click', clearHistoryRoute);
+
+    async function recordHistoryPoint(lat, lng) {
+        if (!HISTORY_ENABLED) return;
+        if (lastHistoryPoint) {
+            const dLat = (lat - lastHistoryPoint.lat) * 111320;
+            const dLng = (lng - lastHistoryPoint.lng) * 111320 * Math.cos(lat * Math.PI / 180);
+            if (Math.sqrt(dLat * dLat + dLng * dLng) <= HISTORY_MIN_DISTANCE) return;
+        }
+        try {
+            const res = await fetch(HISTORY_STORE_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                body: JSON.stringify({ lat: lat, lng: lng })
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            lastHistoryPoint = { lat: lat, lng: lng };
+            if (data && data.stored) scheduleHistoryDatesRefresh();
+        } catch (_) {}
+    }
     let routeRev = null;
     // rev ای که واقعاً روی نقشه رسم شده؛ فقط همین به سرور گفته می‌شود تا ۳۰۴ بگیریم.
     let drawnRev = null;
@@ -1760,6 +1967,7 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
                 } else {
                     keepCentered();
                 }
+                if (!HAS_GROUP) recordHistoryPoint(myPos.lat, myPos.lng);
                 sync();
             },
             err => { STATUS.textContent = 'خطا در دریافت موقعیت: ' + err.message; },
@@ -1776,6 +1984,9 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
         if (lastOkAt && Date.now() - lastOkAt > 20000) markStale(true);
     }, 5000);
 
+    const historyMinLabel = document.getElementById('history-min-label');
+    if (historyMinLabel) historyMinLabel.textContent = faNum(HISTORY_MIN_DISTANCE);
+    loadHistoryDates();
     hydrate();
     loadVoiceList();
     watchPosition();

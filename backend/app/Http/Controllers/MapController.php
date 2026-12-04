@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\LocationHistoryPoint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -27,6 +28,8 @@ class MapController extends Controller
             'invitations' => $invitations,
             'isOwner' => $group && $user && $group->owner_user_id === $user->id,
             'canUseGroupFeatures' => (bool) $member && $member->status === 'accepted',
+            'historyEnabled' => (bool) ($user && $user->location_history_enabled),
+            'historyMinDistance' => $user ? max(0, (int) ($user->location_history_min_distance ?? 10)) : 10,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
@@ -74,6 +77,11 @@ class MapController extends Controller
 
         if (array_key_exists('lat', $data) && array_key_exists('lng', $data) && $data['lat'] !== null) {
             $member->forceFill(['lat' => $data['lat'], 'lng' => $data['lng']])->save();
+
+            $user = $member->user;
+            if ($user) {
+                LocationHistoryPoint::record($user, (float) $data['lat'], (float) $data['lng']);
+            }
         }
         $member->forceFill(['last_seen_at' => now()])->save();
 

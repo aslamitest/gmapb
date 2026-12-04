@@ -94,7 +94,9 @@ class AudioMessageTest extends TestCase
 
         $this->as($member)->get(route('map.page', [], false))
             ->assertStatus(200)
-            ->assertSee('id="voice-panel" class="collapsed"', false);
+            ->assertSee('id="voice-panel" class="collapsed"', false)
+            ->assertSee('id="voice-autoplay" data-mode="auto"', false)
+            ->assertSee('حالت پخش صوت: خودکار');
     }
 
     public function test_member_can_upload_audio_for_their_group()
