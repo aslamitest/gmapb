@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -119,6 +120,7 @@ class LocationSyncService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var locationManager: LocationManager? = null
     private var config: TrackingConfig? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var lastLocation: Location? = null
     @Volatile private var posting = false
 
@@ -153,6 +155,7 @@ class LocationSyncService : Service() {
             buildNotification(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         )
+        acquireWakeLock()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -161,6 +164,7 @@ class LocationSyncService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        acquireWakeLock()
         startLocationUpdates()
         handler.removeCallbacks(heartbeat)
         handler.post(heartbeat)
@@ -169,12 +173,25 @@ class LocationSyncService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val cfg = TrackingPrefs.load(this)
+        if (cfg != null) {
+            val restart = Intent(applicationContext, LocationSyncService::class.java)
+            try {
+                ContextCompat.startForegroundService(applicationContext, restart)
+            } catch (_: Exception) {
+            }
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(heartbeat)
         try {
             locationManager?.removeUpdates(locationListener)
         } catch (_: SecurityException) {
         }
+        releaseWakeLock()
         executor.shutdownNow()
         super.onDestroy()
     }
@@ -254,6 +271,26 @@ class LocationSyncService : Service() {
                 handler.post { stopSelf() }
             }
         }
+    }
+
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val manager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        val lock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gmap:location_sync")
+        lock.setReferenceCounted(false)
+        try {
+            lock.acquire()
+            wakeLock = lock
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        }
+        wakeLock = null
     }
 
     private fun createChannel() {
