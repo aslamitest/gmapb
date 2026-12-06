@@ -1,0 +1,47 @@
+name: Build Kotlin Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Accept licensing agreements
+        run: |
+          for sdkmanager in /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager; do
+            if [ -x "$sdkmanager" ]; then
+              yes | "$sdkmanager" --licenses > /dev/null
+              break
+            fi
+          done
+
+      - name: Grant gradlew permission
+        run: chmod +x kotlin-gmap/gradlew
+
+      - name: Build debug APK
+        working-directory: kotlin-gmap
+        run: ./gradlew assembleDebug --no-daemon --console=plain
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmap-kotlin-debug-apk
+          path: kotlin-gmap/app/build/outputs/apk/debug/*.apk
+          retention-days: 30

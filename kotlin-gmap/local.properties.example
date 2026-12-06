@@ -1,0 +1,2 @@
+# Android SDK location (local only). CI sets ANDROID_HOME via setup-android@v2.
+# sdk.dir=/path/to/android/sdk
