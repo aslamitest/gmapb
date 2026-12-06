@@ -150,7 +150,7 @@ class LocationSyncService : Service() {
     @Volatile private var lastLocation: Location? = null
     private val posting = AtomicBoolean(false)
     private val lastPostedAtMs = AtomicLong(0L)
-    private val locationFilter = GeoPositionFilter()
+    private val locationFilter = GeoPositionSmoother()
     private var foregroundStarted = false
 
     @Suppress("DEPRECATION")
@@ -447,7 +447,7 @@ class LocationSyncService : Service() {
     }
 }
 
-class GeoPositionFilter {
+class GeoPositionSmoother {
     data class Result(val lat: Double, val lng: Double, val ok: Boolean)
 
     private companion object {
