@@ -94,7 +94,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                if (!isMapPage(url)) {
+                if (url != null && !isMapPage(url)) {
                     TrackingPrefs.clear(this@MainActivity)
                     stopBackgroundTracking()
                 }
@@ -207,14 +207,20 @@ class MainActivity : AppCompatActivity() {
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
         val manager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        val lock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gmap:locked_screen")
-        lock.setReferenceCounted(false)
-        lock.acquire(12 * 60 * 60 * 1000L)
-        wakeLock = lock
+        try {
+            val lock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gmap:locked_screen")
+            lock.setReferenceCounted(false)
+            lock.acquire(12 * 60 * 60 * 1000L)
+            wakeLock = lock
+        } catch (_: Exception) {
+        }
     }
 
     private fun releaseWakeLock() {
-        wakeLock?.let { if (it.isHeld) it.release() }
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        }
         wakeLock = null
     }
 
@@ -265,9 +271,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startBackgroundTracking() {
-        if (TrackingPrefs.load(this) == null) return
+        val config = TrackingPrefs.load(this) ?: return
+        if (!hasLocationPermission()) return
         try {
-            ContextCompat.startForegroundService(this, Intent(this, LocationSyncService::class.java))
+            val intent = Intent(this, LocationSyncService::class.java)
+            // Ensure service can recover config even if prefs were partially unavailable.
+            intent.putExtra("group_id", config.groupId)
+            intent.putExtra("token", config.token)
+            intent.putExtra("url", config.url)
+            intent.putExtra("history_url", config.historyUrl)
+            intent.putExtra("history_token", config.historyToken)
+            intent.putExtra("history_enabled", config.historyEnabled)
+            intent.putExtra("sync_interval", config.syncIntervalSeconds)
+            ContextCompat.startForegroundService(this, intent)
         } catch (_: Exception) {
         }
     }

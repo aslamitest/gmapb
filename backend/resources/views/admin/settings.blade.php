@@ -32,6 +32,12 @@
                style="width:100%;box-sizing:border-box" required>
         @error('default_location_history_min_distance')<div class="err">{{ $message }}</div>@enderror
 
+        <label for="location_sync_interval">فاصله ارسال موقعیت (ثانیه)</label>
+        <input id="location_sync_interval" type="number" min="5" max="3600" name="location_sync_interval"
+               value="{{ old('location_sync_interval', $settings->location_sync_interval ?? 10) }}"
+               style="width:100%;box-sizing:border-box" required>
+        @error('location_sync_interval')<div class="err">{{ $message }}</div>@enderror
+
         <h2 style="font-size:1rem;margin:1.2rem 0 .6rem">پیشفرض گروه‌ها</h2>
 
         <label for="default_audio_limit">حداکثر تعداد پیشفرض پیام صوتی</label>

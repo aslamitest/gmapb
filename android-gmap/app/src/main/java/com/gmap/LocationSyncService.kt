@@ -18,13 +18,19 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 data class TrackingConfig(
     val groupId: Long,
@@ -33,20 +39,30 @@ data class TrackingConfig(
     val historyUrl: String,
     val historyToken: String,
     val historyEnabled: Boolean,
+    val syncIntervalSeconds: Int = 10,
 ) {
     val hasGroup: Boolean get() = groupId > 0 && token.isNotBlank() && url.isNotBlank()
     val hasHistory: Boolean get() = historyEnabled && historyToken.isNotBlank() && historyUrl.isNotBlank()
 
     companion object {
+        const val MIN_SYNC_INTERVAL_SECONDS = 5
+        const val MAX_SYNC_INTERVAL_SECONDS = 3600
+        const val DEFAULT_SYNC_INTERVAL_SECONDS = 10
+
+        private fun JSONObject.optStringSafe(name: String): String =
+            if (isNull(name)) "" else optString(name, "")
+
         fun fromJson(json: String): TrackingConfig? = try {
             val obj = JSONObject(json)
             val groupId = obj.optLong("group_id", 0)
-            val token = obj.optString("token", "")
-            val url = obj.optString("url", "")
-            val historyUrl = obj.optString("history_url", "")
-            val historyToken = obj.optString("history_token", "")
+            val token = obj.optStringSafe("token")
+            val url = obj.optStringSafe("url")
+            val historyUrl = obj.optStringSafe("history_url")
+            val historyToken = obj.optStringSafe("history_token")
             val historyEnabled = obj.optBoolean("history_enabled", false)
-            val config = TrackingConfig(groupId, token, url, historyUrl, historyToken, historyEnabled)
+            val syncInterval = obj.optInt("sync_interval", DEFAULT_SYNC_INTERVAL_SECONDS)
+                .coerceIn(MIN_SYNC_INTERVAL_SECONDS, MAX_SYNC_INTERVAL_SECONDS)
+            val config = TrackingConfig(groupId, token, url, historyUrl, historyToken, historyEnabled, syncInterval)
             if (config.hasGroup || config.hasHistory) config else null
         } catch (_: Exception) {
             null
@@ -62,6 +78,7 @@ object TrackingPrefs {
     private const val KEY_HISTORY_URL = "history_url"
     private const val KEY_HISTORY_TOKEN = "history_token"
     private const val KEY_HISTORY_ENABLED = "history_enabled"
+    private const val KEY_SYNC_INTERVAL = "sync_interval"
     private const val KEY_PROMPTED = "background_prompted"
 
     private fun prefs(context: Context) = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -74,6 +91,7 @@ object TrackingPrefs {
             .putString(KEY_HISTORY_URL, config.historyUrl)
             .putString(KEY_HISTORY_TOKEN, config.historyToken)
             .putBoolean(KEY_HISTORY_ENABLED, config.historyEnabled)
+            .putInt(KEY_SYNC_INTERVAL, config.syncIntervalSeconds)
             .apply()
     }
 
@@ -85,7 +103,9 @@ object TrackingPrefs {
         val historyUrl = p.getString(KEY_HISTORY_URL, "") ?: ""
         val historyToken = p.getString(KEY_HISTORY_TOKEN, "") ?: ""
         val historyEnabled = p.getBoolean(KEY_HISTORY_ENABLED, false)
-        val config = TrackingConfig(groupId, token, url, historyUrl, historyToken, historyEnabled)
+        val syncInterval = p.getInt(KEY_SYNC_INTERVAL, TrackingConfig.DEFAULT_SYNC_INTERVAL_SECONDS)
+            .coerceIn(TrackingConfig.MIN_SYNC_INTERVAL_SECONDS, TrackingConfig.MAX_SYNC_INTERVAL_SECONDS)
+        val config = TrackingConfig(groupId, token, url, historyUrl, historyToken, historyEnabled, syncInterval)
         return if (config.hasGroup || config.hasHistory) config else null
     }
 
@@ -97,6 +117,7 @@ object TrackingPrefs {
             .remove(KEY_HISTORY_URL)
             .remove(KEY_HISTORY_TOKEN)
             .remove(KEY_HISTORY_ENABLED)
+            .remove(KEY_SYNC_INTERVAL)
             .apply()
     }
 
@@ -111,18 +132,20 @@ class LocationSyncService : Service() {
     companion object {
         private const val NOTIFICATION_ID = 71
         private const val CHANNEL_ID = "gmap_background_location"
-        private const val HEARTBEAT_MS = 10_000L
         private const val LOCATION_MIN_TIME_MS = 5_000L
         private const val LOCATION_MIN_DISTANCE_M = 10f
     }
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = ThreadPoolExecutor(1, 1, 30L, TimeUnit.SECONDS, SynchronousQueue()).apply {
+        allowCoreThreadTimeOut(true)
+    }
     private val handler = Handler(Looper.getMainLooper())
     private var locationManager: LocationManager? = null
     private var config: TrackingConfig? = null
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var lastLocation: Location? = null
-    @Volatile private var posting = false
+    private val posting = AtomicBoolean(false)
+    private val lastPostedAtMs = AtomicLong(0L)
 
     @Suppress("DEPRECATION")
     private val locationListener = object : LocationListener {
@@ -142,27 +165,46 @@ class LocationSyncService : Service() {
     private val heartbeat = object : Runnable {
         override fun run() {
             postLocation()
-            handler.postDelayed(this, HEARTBEAT_MS)
+            handler.postDelayed(this, syncIntervalMs())
         }
     }
+
+    private fun syncIntervalMs(): Long =
+        (config?.syncIntervalSeconds ?: TrackingConfig.DEFAULT_SYNC_INTERVAL_SECONDS)
+            .coerceIn(TrackingConfig.MIN_SYNC_INTERVAL_SECONDS, TrackingConfig.MAX_SYNC_INTERVAL_SECONDS) * 1000L
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            buildNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-        )
-        acquireWakeLock()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        config = TrackingPrefs.load(this)
-        if (config == null) {
+        val fromIntent = intent?.let {
+            val cfg = TrackingConfig(
+                groupId = it.getLongExtra("group_id", 0),
+                token = it.getStringExtra("token") ?: "",
+                url = it.getStringExtra("url") ?: "",
+                historyUrl = it.getStringExtra("history_url") ?: "",
+                historyToken = it.getStringExtra("history_token") ?: "",
+                historyEnabled = it.getBooleanExtra("history_enabled", false),
+                syncIntervalSeconds = it.getIntExtra(
+                    "sync_interval",
+                    TrackingConfig.DEFAULT_SYNC_INTERVAL_SECONDS
+                ).coerceIn(TrackingConfig.MIN_SYNC_INTERVAL_SECONDS, TrackingConfig.MAX_SYNC_INTERVAL_SECONDS),
+            )
+            if (cfg.hasGroup || cfg.hasHistory) cfg else null
+        }
+        config = fromIntent ?: TrackingPrefs.load(this)
+        if (config == null || !hasLocationPermission()) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (!ensureForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (fromIntent != null) {
+            TrackingPrefs.save(this, fromIntent)
         }
         acquireWakeLock()
         startLocationUpdates()
@@ -205,71 +247,112 @@ class LocationSyncService : Service() {
         val manager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
         locationManager = manager
         if (!hasLocationPermission()) return
+        refreshLastKnownLocation()
         for (provider in arrayOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-            if (!manager.isProviderEnabled(provider)) continue
             try {
-                manager.getLastKnownLocation(provider)?.let { known ->
-                    val current = lastLocation
-                    if (current == null || known.time > current.time) lastLocation = known
-                }
+                if (!manager.isProviderEnabled(provider)) continue
                 manager.requestLocationUpdates(
-                    provider, LOCATION_MIN_TIME_MS, LOCATION_MIN_DISTANCE_M, locationListener, Looper.getMainLooper()
+                    provider,
+                    LOCATION_MIN_TIME_MS,
+                    LOCATION_MIN_DISTANCE_M,
+                    locationListener,
+                    Looper.getMainLooper()
                 )
             } catch (_: SecurityException) {
+            } catch (_: Exception) {
+            }
+        }
+        try {
+            // Passive provider can deliver updates from other apps when GPS/network providers are throttled in background.
+            manager.requestLocationUpdates(
+                LocationManager.PASSIVE_PROVIDER,
+                LOCATION_MIN_TIME_MS,
+                LOCATION_MIN_DISTANCE_M,
+                locationListener,
+                Looper.getMainLooper()
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    @Suppress("MissingPermission")
+    private fun refreshLastKnownLocation() {
+        val manager = locationManager ?: (getSystemService(Context.LOCATION_SERVICE) as? LocationManager)?.also { locationManager = it } ?: return
+        if (!hasLocationPermission()) return
+        for (provider in arrayOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
+            try {
+                val known = manager.getLastKnownLocation(provider) ?: continue
+                val current = lastLocation
+                if (current == null || known.time > current.time || (known.time == current.time && known.accuracy > 0 && known.accuracy < current.accuracy)) {
+                    lastLocation = known
+                }
+            } catch (_: SecurityException) {
+            } catch (_: Exception) {
             }
         }
     }
 
     private fun postLocation() {
-        val cfg = config ?: return
-        if (posting) return
-        posting = true
+        val cfg = config ?: TrackingPrefs.load(this)?.also { config = it } ?: return
+        refreshLastKnownLocation()
+        if (!posting.compareAndSet(false, true)) return
+        val now = SystemClock.elapsedRealtime()
+        val last = lastPostedAtMs.get()
+        if (last != 0L && now - last < syncIntervalMs()) {
+            posting.set(false)
+            return
+        }
+        lastPostedAtMs.set(now)
         val location = lastLocation
-        executor.execute {
-            var unauthorized = false
-            try {
-                if (cfg.hasGroup) {
-                    val connection = URL(cfg.url).openConnection() as HttpURLConnection
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 10_000
-                    connection.readTimeout = 10_000
-                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    connection.setRequestProperty("Accept", "application/json")
-                    connection.setRequestProperty("X-Member-Token", cfg.token)
-                    connection.doOutput = true
-                    val body = JSONObject()
-                    if (location != null) {
-                        body.put("lat", location.latitude)
-                        body.put("lng", location.longitude)
+        try {
+            executor.execute {
+                var unauthorized = false
+                try {
+                    unauthorized = when {
+                        cfg.hasGroup -> postJson(cfg.url, "X-Member-Token", cfg.token, location)
+                        cfg.hasHistory && location != null ->
+                            postJson(cfg.historyUrl, "X-History-Token", cfg.historyToken, location)
+                        else -> false
                     }
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                    unauthorized = connection.responseCode == 401
-                    connection.disconnect()
-                } else if (cfg.hasHistory && location != null) {
-                    val connection = URL(cfg.historyUrl).openConnection() as HttpURLConnection
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 10_000
-                    connection.readTimeout = 10_000
-                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    connection.setRequestProperty("Accept", "application/json")
-                    connection.setRequestProperty("X-History-Token", cfg.historyToken)
-                    connection.doOutput = true
-                    val body = JSONObject()
-                    body.put("lat", location.latitude)
-                    body.put("lng", location.longitude)
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                    val code = connection.responseCode
-                    connection.disconnect()
-                    unauthorized = code == 401
+                } catch (_: Exception) {
+                } finally {
+                    posting.set(false)
                 }
-            } catch (_: Exception) {
-            } finally {
-                posting = false
+                if (unauthorized) {
+                    TrackingPrefs.clear(this)
+                    handler.post { stopSelf() }
+                }
             }
-            if (unauthorized) {
-                TrackingPrefs.clear(this)
-                handler.post { stopSelf() }
+        } catch (_: RejectedExecutionException) {
+            posting.set(false)
+        }
+    }
+
+    private fun postJson(url: String, headerName: String, headerValue: String, location: Location?): Boolean {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Connection", "close")
+            connection.setRequestProperty(headerName, headerValue)
+            connection.doOutput = true
+            val body = JSONObject()
+            if (location != null) {
+                body.put("lat", location.latitude)
+                body.put("lng", location.longitude)
             }
+            val bytes = body.toString().toByteArray(Charsets.UTF_8)
+            connection.setFixedLengthStreamingMode(bytes.size)
+            connection.outputStream.use { it.write(bytes) }
+            val code = connection.responseCode
+            try { connection.inputStream?.close() } catch (_: Exception) {}
+            try { connection.errorStream?.close() } catch (_: Exception) {}
+            return code == 401
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -291,6 +374,18 @@ class LocationSyncService : Service() {
         } catch (_: Exception) {
         }
         wakeLock = null
+    }
+
+    private fun ensureForeground(): Boolean = try {
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            buildNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        )
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun createChannel() {

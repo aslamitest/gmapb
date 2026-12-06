@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSetting;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\LocationHistoryPoint;
@@ -35,6 +36,7 @@ class MapController extends Controller
             'historyEnabledUseDefault' => (bool) ($user && $user->location_history_enabled_use_default),
             'historyMinDistanceUseDefault' => (bool) ($user && $user->location_history_min_distance_use_default),
             'historyToken' => $historyToken,
+            'syncInterval' => (int) AppSetting::current()->location_sync_interval,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 

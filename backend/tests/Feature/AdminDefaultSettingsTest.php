@@ -41,6 +41,7 @@ class AdminDefaultSettingsTest extends TestCase
         $this->admin()->put('/admin-trsguiv/settings', [
             'default_location_history_enabled' => '1',
             'default_location_history_min_distance' => '25',
+            'location_sync_interval' => '12',
             'default_audio_limit' => '30',
             'default_audio_retention_days' => '7',
         ])->assertRedirect('/admin-trsguiv/settings');
@@ -48,6 +49,7 @@ class AdminDefaultSettingsTest extends TestCase
         $settings = AppSetting::current();
         $this->assertTrue($settings->default_location_history_enabled);
         $this->assertSame(25, $settings->default_location_history_min_distance);
+        $this->assertSame(12, $settings->location_sync_interval);
         $this->assertSame(30, $settings->default_audio_limit);
         $this->assertSame(7, $settings->default_audio_retention_days);
     }

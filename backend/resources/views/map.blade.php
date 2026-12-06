@@ -387,6 +387,7 @@
         'history_url' => url(route('location-history.points.api', [], false)),
         'history_token' => $historyToken ?? null,
         'history_enabled' => (bool) ($historyEnabled ?? false),
+        'sync_interval' => max(5, (int) ($syncInterval ?? 10)),
     ] : (($user && ($historyToken ?? null)) ? [
         'group_id' => 0,
         'member_id' => 0,
@@ -395,6 +396,7 @@
         'history_url' => url(route('location-history.points.api', [], false)),
         'history_token' => $historyToken,
         'history_enabled' => (bool) ($historyEnabled ?? false),
+        'sync_interval' => max(5, (int) ($syncInterval ?? 10)),
     ] : null);
 @endphp
 <script>
@@ -408,6 +410,7 @@
     const HISTORY_ROUTE_URL = @json(route('location-history.route', [], false));
     const HISTORY_ENABLED = @json((bool)($historyEnabled ?? false));
     const HISTORY_MIN_DISTANCE = @json((int)($historyMinDistance ?? 10));
+    const SYNC_INTERVAL_MS = @json(max(5, (int)($syncInterval ?? 10)) * 1000);
     const AUDIO_INDEX_URL = @json($group ? route('group.audio.index', $group, false) : null);
     const AUDIO_UPLOAD_URL = @json($group ? route('group.audio.upload', $group, false) : null);
     const SELF_ID = @json($member ? $member->id : null);
@@ -1996,8 +1999,8 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
     const tick = setInterval(() => {
         if (myPos) sync(); else watchPosition();
         // داده‌ی روی نقشه بیش از پنجره‌ی فعالیت سرور (۲۰ ثانیه) قدیمی شده است.
-        if (lastOkAt && Date.now() - lastOkAt > 20000) markStale(true);
-    }, 5000);
+        if (lastOkAt && Date.now() - lastOkAt > Math.max(20000, SYNC_INTERVAL_MS + 5000)) markStale(true);
+    }, SYNC_INTERVAL_MS);
 
     const historyMinLabel = document.getElementById('history-min-label');
     if (historyMinLabel) historyMinLabel.textContent = faNum(HISTORY_MIN_DISTANCE);
