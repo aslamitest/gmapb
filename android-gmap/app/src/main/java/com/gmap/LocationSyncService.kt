@@ -146,6 +146,7 @@ class LocationSyncService : Service() {
     @Volatile private var lastLocation: Location? = null
     private val posting = AtomicBoolean(false)
     private val lastPostedAtMs = AtomicLong(0L)
+    private var foregroundStarted = false
 
     @Suppress("DEPRECATION")
     private val locationListener = object : LocationListener {
@@ -176,6 +177,7 @@ class LocationSyncService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        foregroundStarted = ensureForeground()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -195,11 +197,7 @@ class LocationSyncService : Service() {
             if (cfg.hasGroup || cfg.hasHistory) cfg else null
         }
         config = fromIntent ?: TrackingPrefs.load(this)
-        if (config == null || !hasLocationPermission()) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        if (!ensureForeground()) {
+        if (config == null || !hasLocationPermission() || !foregroundStarted) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -217,7 +215,7 @@ class LocationSyncService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val cfg = TrackingPrefs.load(this)
-        if (cfg != null) {
+        if (cfg != null && hasLocationPermission()) {
             val restart = Intent(applicationContext, LocationSyncService::class.java)
             try {
                 ContextCompat.startForegroundService(applicationContext, restart)
@@ -376,16 +374,23 @@ class LocationSyncService : Service() {
         wakeLock = null
     }
 
-    private fun ensureForeground(): Boolean = try {
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            buildNotification(),
+    private fun ensureForeground(): Boolean {
+        val type = if (hasLocationPermission()) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-        )
-        true
-    } catch (_: Exception) {
-        false
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
+        }
+        return try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
+            true
+        } catch (_: Exception) {
+            try {
+                startForeground(NOTIFICATION_ID, buildNotification())
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     private fun createChannel() {
