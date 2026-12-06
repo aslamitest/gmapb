@@ -146,16 +146,16 @@ class LocationSyncService : Service() {
     @Volatile private var lastLocation: Location? = null
     private val posting = AtomicBoolean(false)
     private val lastPostedAtMs = AtomicLong(0L)
+    private val locationFilter = GeoPositionFilter()
     private var foregroundStarted = false
 
     @Suppress("DEPRECATION")
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             val current = lastLocation
-            if (current == null || location.time >= current.time) {
-                lastLocation = location
-                postLocation()
-            }
+            if (current != null && location.time < current.time) return
+            lastLocation = filterLocation(location)
+            postLocation()
         }
 
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
@@ -275,18 +275,40 @@ class LocationSyncService : Service() {
 
     @Suppress("MissingPermission")
     private fun refreshLastKnownLocation() {
+        if (lastLocation != null) return
         val manager = locationManager ?: (getSystemService(Context.LOCATION_SERVICE) as? LocationManager)?.also { locationManager = it } ?: return
         if (!hasLocationPermission()) return
+        var best: Location? = null
         for (provider in arrayOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
             try {
                 val known = manager.getLastKnownLocation(provider) ?: continue
-                val current = lastLocation
-                if (current == null || known.time > current.time || (known.time == current.time && known.accuracy > 0 && known.accuracy < current.accuracy)) {
-                    lastLocation = known
+                val current = best
+                if (current == null || known.time > current.time) {
+                    best = known
                 }
             } catch (_: SecurityException) {
             } catch (_: Exception) {
             }
+        }
+        val known = best ?: return
+        lastLocation = filterLocation(known)
+    }
+
+    private fun filterLocation(location: Location): Location {
+        val tsMs = if (location.elapsedRealtimeNanos > 0L) {
+            location.elapsedRealtimeNanos / 1_000_000L
+        } else {
+            SystemClock.elapsedRealtime()
+        }
+        val filtered = locationFilter.update(
+            location.latitude,
+            location.longitude,
+            location.accuracy.toDouble(),
+            tsMs
+        )
+        return Location(location).apply {
+            latitude = filtered.lat
+            longitude = filtered.lng
         }
     }
 

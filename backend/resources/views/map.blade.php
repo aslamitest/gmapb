@@ -1953,6 +1953,107 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
     }
 
     let watching = false;
+
+    // فیلتر کالمن موقعیت (مدل سرعت ثابت، هر محور جداگانه) برای حذف نویز GPS و
+    // جهش‌های غیرواقعی. نویز اندازه‌گیری از دقت هر نقطه گرفته می‌شود و نقاطی که
+    // از نظر آماری جهش غیرممکن دارند رد می‌شوند.
+    function createGeoFilter() {
+        const MIN_ACCURACY = 4;
+        const MAX_ACCURACY = 500;
+        const MAX_SPEED = 45;
+        const PROCESS_ACCEL = 0.9;
+        const GATE2 = 25;
+        const RESET_AFTER_REJECTS = 4;
+        const MAX_GAP_MS = 20000;
+        const REBASE_METERS = 50000;
+
+        let refLat = 0, refLng = 0, mPerLat = 111320, mPerLng = 111320;
+        let ready = false, lastTs = 0, rejects = 0;
+        const ax = { p: 0, v: 0, p00: 0, p01: 0, p10: 0, p11: 0 };
+        const ay = { p: 0, v: 0, p00: 0, p01: 0, p10: 0, p11: 0 };
+
+        function setRef(lat, lng) {
+            refLat = lat; refLng = lng;
+            const rad = lat * Math.PI / 180;
+            mPerLat = 111132.92 - 559.82 * Math.cos(2 * rad) + 1.175 * Math.cos(4 * rad);
+            mPerLng = Math.max(1, 111412.84 * Math.cos(rad) - 93.5 * Math.cos(3 * rad));
+        }
+        function toMeters(lat, lng) { return { x: (lng - refLng) * mPerLng, y: (lat - refLat) * mPerLat }; }
+        function toLatLng(x, y) { return { lat: refLat + y / mPerLat, lng: refLng + x / mPerLng }; }
+        function resetAxis(a, r) { a.p = 0; a.v = 0; a.p00 = r; a.p01 = 0; a.p10 = 0; a.p11 = 100; }
+        function reset(lat, lng, r) { setRef(lat, lng); resetAxis(ax, r); resetAxis(ay, r); ready = true; lastTs = 0; rejects = 0; }
+
+        function predictAxis(a, dt, q) {
+            a.p = a.p + a.v * dt;
+            const dt2 = dt * dt, dt3 = dt2 * dt, dt4 = dt2 * dt2;
+            const p00 = a.p00 + dt * (a.p10 + a.p01) + dt2 * a.p11 + q * dt4 / 4;
+            const p01 = a.p01 + dt * a.p11 + q * dt3 / 2;
+            const p10 = a.p10 + dt * a.p11 + q * dt3 / 2;
+            const p11 = a.p11 + q * dt2;
+            a.p00 = p00; a.p01 = p01; a.p10 = p10; a.p11 = p11;
+        }
+        function updateAxis(a, z, r) {
+            const s = a.p00 + r;
+            if (s <= 1e-9) return;
+            const k0 = a.p00 / s, k1 = a.p10 / s;
+            const innov = z - a.p;
+            a.p += k0 * innov;
+            a.v += k1 * innov;
+            const p00 = a.p00, p01 = a.p01;
+            a.p00 = p00 - k0 * p00;
+            a.p01 = p01 - k0 * p01;
+            a.p10 = a.p10 - k1 * p00;
+            a.p11 = a.p11 - k1 * p01;
+        }
+
+        function update(lat, lng, accuracy, ts) {
+            const acc = Math.min(MAX_ACCURACY, Math.max(MIN_ACCURACY, Number.isFinite(accuracy) ? accuracy : MAX_ACCURACY));
+            const r = acc * acc;
+            if (!ready) { reset(lat, lng, r); lastTs = ts; return { lat, lng, ok: true }; }
+            let dt = (ts - lastTs) / 1000;
+            if (!(dt > 0)) dt = 0.01;
+            if (dt * 1000 > MAX_GAP_MS) { reset(lat, lng, r); lastTs = ts; return { lat, lng, ok: true }; }
+            lastTs = ts;
+
+            const q = PROCESS_ACCEL * PROCESS_ACCEL;
+            predictAxis(ax, dt, q);
+            predictAxis(ay, dt, q);
+
+            const m = toMeters(lat, lng);
+            const dx = m.x - ax.p, dy = m.y - ay.p;
+            const dist = Math.hypot(dx, dy);
+            const mahal = (dx * dx) / (ax.p00 + r) + (dy * dy) / (ay.p00 + r);
+            const hardDist = MAX_SPEED * Math.max(dt, 1) + 3 * acc + 20;
+
+            if (mahal > GATE2 || dist > hardDist) {
+                rejects++;
+                if (rejects >= RESET_AFTER_REJECTS) {
+                    reset(lat, lng, r);
+                    lastTs = ts;
+                    return { lat, lng, ok: true, reset: true };
+                }
+                const out = toLatLng(ax.p, ay.p);
+                return { lat: out.lat, lng: out.lng, ok: false };
+            }
+
+            rejects = 0;
+            updateAxis(ax, m.x, r);
+            updateAxis(ay, m.y, r);
+
+            if (Math.hypot(ax.p, ay.p) > REBASE_METERS) {
+                const out = toLatLng(ax.p, ay.p);
+                setRef(out.lat, out.lng);
+                ax.p = 0; ay.p = 0;
+            }
+            const out = toLatLng(ax.p, ay.p);
+            return { lat: out.lat, lng: out.lng, ok: true };
+        }
+
+        return { update };
+    }
+
+    const positionFilter = createGeoFilter();
+
     function watchPosition() {
         if (watching) return;
         watching = true;
@@ -1962,8 +2063,14 @@ FOLLOW.addEventListener('click', () => setFollowing(!following));
         }
         navigator.geolocation.watchPosition(
             pos => {
+                const smoothed = positionFilter.update(
+                    pos.coords.latitude,
+                    pos.coords.longitude,
+                    pos.coords.accuracy,
+                    Number.isFinite(pos.timestamp) ? pos.timestamp : Date.now()
+                );
                 const firstFix = myPos === null;
-                myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                myPos = { lat: smoothed.lat, lng: smoothed.lng };
                 const latlng = [myPos.lat, myPos.lng];
 
                 if (!HAS_GROUP) {
