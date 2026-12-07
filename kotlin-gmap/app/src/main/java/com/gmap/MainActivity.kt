@@ -178,14 +178,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupUi() {
-        findViewById<ImageButton>(R.id.btn_menu).setOnClickListener { drawer.open() }
-        findViewById<Button>(R.id.btn_auth).setOnClickListener {
-            AlertDialog.Builder(this).setTitle("حساب").setMessage("خروج از حساب؟")
-                .setPositiveButton("خروج") { _, _ ->
-                    lifecycleScope.launch(Dispatchers.IO) { try { Api.post(this@MainActivity, "/api/app/logout", JsonObject()) } catch (_: Exception) {} }
-                    Api.setToken(this, null); stopTrackingService(); goAuth()
-                }.setNegativeButton("انصراف", null).show()
-        }
+        findViewById<ImageButton>(R.id.btn_menu).setOnClickListener { drawer.openDrawer(android.view.Gravity.RIGHT) }
 
         recordSwitch.isChecked = prefs.getBoolean("record_enabled", false)
         recordSwitch.setOnCheckedChangeListener { _, checked ->
@@ -506,7 +499,7 @@ class MainActivity : AppCompatActivity() {
                 val arr = JsonArray()
                 points.forEach { p -> val o = JsonObject(); o.addProperty("lat", p.lat); o.addProperty("lng", p.lng); arr.add(o) }
                 webView.evaluateJavascript("setHistory($arr)", null)
-                drawer.close()
+                drawer.closeDrawer(android.view.Gravity.RIGHT)
             }
             .setNegativeButton("بستن", null).show()
     }
@@ -657,7 +650,7 @@ class MainActivity : AppCompatActivity() {
                 val res = withContext(Dispatchers.IO) { Api.get(this@MainActivity, "/api/app/groups/$gid/route/geometry") }
                 if (res.has("coords") && res.get("coords").isJsonArray) {
                     webView.evaluateJavascript("setRoute(${res.getAsJsonArray("coords")})", null)
-                    toast("مسیر گروه نمایش داده شد"); drawer.close()
+                    toast("مسیر گروه نمایش داده شد"); drawer.closeDrawer(android.view.Gravity.RIGHT)
                 } else toast("مسیری برای گروه ثبت نشده")
             } catch (_: Exception) { toast("خطا") }
         }
@@ -668,7 +661,7 @@ class MainActivity : AppCompatActivity() {
     private fun startRoutePick() {
         if (!isOwner) { toast("فقط سازنده"); return }
         pickingRoute = true
-        drawer.close()
+        drawer.closeDrawer(android.view.Gravity.RIGHT)
         webView.evaluateJavascript("startPickMode()", null)
         AlertDialog.Builder(this).setTitle("رسم مسیر")
             .setMessage("روی نقشه نقاط مسیر را بزنید (۲ تا ۹). سپس ذخیره کنید.")
@@ -865,7 +858,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
-        if (drawer.isOpen) { drawer.close(); return }
+        if (drawer.isDrawerOpen(android.view.Gravity.RIGHT)) { drawer.closeDrawer(android.view.Gravity.RIGHT); return }
         // keep running in background when tracking active
         if (prefs.getBoolean("record_enabled", false) || (activeGroupId != null && memberToken.isNotBlank())) {
             updateTrackingService(); moveTaskToBack(true); return

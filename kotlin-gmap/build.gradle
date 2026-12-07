@@ -1,6 +1,8 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
     repositories {
+        maven { url 'https://mirror-maven.pkg.shecan.ir/google/' }
+        maven { url 'https://mirror-maven.pkg.shecan.ir/maven-central/' }
         google()
         mavenCentral()
         mavenLocal()
@@ -13,6 +15,8 @@ buildscript {
 
 allprojects {
     repositories {
+        maven { url 'https://mirror-maven.pkg.shecan.ir/google/' }
+        maven { url 'https://mirror-maven.pkg.shecan.ir/maven-central/' }
         google()
         mavenCentral()
     }

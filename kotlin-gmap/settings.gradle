@@ -1,5 +1,7 @@
 pluginManagement {
     repositories {
+        maven { url 'https://mirror-maven.pkg.shecan.ir/google/' }
+        maven { url 'https://mirror-maven.pkg.shecan.ir/maven-central/' }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -9,6 +11,8 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
+        maven { url 'https://mirror-maven.pkg.shecan.ir/google/' }
+        maven { url 'https://mirror-maven.pkg.shecan.ir/maven-central/' }
         google()
         mavenCentral()
     }

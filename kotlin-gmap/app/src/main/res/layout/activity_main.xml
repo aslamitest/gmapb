@@ -18,10 +18,6 @@
             android:background="#3e2723" android:orientation="horizontal"
             android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="12dp">
 
-            <ImageButton android:id="@+id/btn_menu" android:layout_width="48dp" android:layout_height="48dp"
-                android:background="@android:color/transparent" android:src="@android:drawable/ic_menu_sort_by_size"
-                android:contentDescription="منو" android:tint="#ffffff"/>
-
             <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
 
             <FrameLayout android:layout_width="64dp" android:layout_height="56dp">
@@ -35,6 +31,10 @@
             </FrameLayout>
 
             <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
+
+            <ImageButton android:id="@+id/btn_menu" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@android:color/transparent" android:src="@android:drawable/ic_menu_sort_by_size"
+                android:contentDescription="منو" android:tint="#ffffff"/>
         </LinearLayout>
 
         <TextView android:id="@+id/status_bar" android:layout_width="match_parent"
@@ -45,15 +45,10 @@
     </FrameLayout>
 
     <ScrollView android:id="@+id/drawer_panel" android:layout_width="300dp"
-        android:layout_height="match_parent" android:layout_gravity="start"
+        android:layout_height="match_parent" android:layout_gravity="right"
         android:background="#fffaf5">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:padding="16dp">
-
-            <Button android:id="@+id/btn_auth" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="ورود / حساب" />
-            <View android:layout_width="match_parent" android:layout_height="1dp"
-                android:background="#ccc" android:layout_marginTop="10dp" android:layout_marginBottom="10dp"/>
 
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="horizontal" android:gravity="center_vertical">
