@@ -21,7 +21,6 @@ class AuthActivity : AppCompatActivity() {
     private lateinit var code: EditText
     private lateinit var status: TextView
     private lateinit var btnLogin: Button
-    private lateinit var btnRegister: Button
     private lateinit var btnSendCode: Button
     private lateinit var btnVerify: Button
     private lateinit var registerBox: LinearLayout
@@ -39,7 +38,6 @@ class AuthActivity : AppCompatActivity() {
         code = findViewById(R.id.input_code)
         status = findViewById(R.id.status_text)
         btnLogin = findViewById(R.id.btn_login)
-        btnRegister = findViewById(R.id.btn_register)
         btnSendCode = findViewById(R.id.btn_send_code)
         btnVerify = findViewById(R.id.btn_verify)
         registerBox = findViewById(R.id.register_box)

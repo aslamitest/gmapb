@@ -145,7 +145,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? {
                 val url = request?.url?.toString() ?: return super.shouldInterceptRequest(view, request)
-                val m = Regex("https://[abc]\.tile\.openstreetmap\.org/(\d+)/(\d+)/(\d+)\.png").find(url)
+                val m = Regex("""https://[abc]\.tile\.openstreetmap\.org/(\d+)/(\d+)/(\d+)\.png""").find(url)
                 if (m != null) {
                     val z = m.groupValues[1].toInt()
                     val x = m.groupValues[2].toInt()
@@ -387,7 +387,7 @@ class MainActivity : AppCompatActivity() {
         OkHttpHolder.client.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) throw ApiException(resp.code, text)
-            return com.google.gson.Gson().fromJson(text, JsonObject::class.java)
+            return com.google.gson.JsonParser.parseString(text).asJsonObject
         }
     }
 
@@ -893,8 +893,8 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val total = withContext(Dispatchers.IO) {
-                    com.gmap.data.TileCache.downloadAround(this@MainActivity, lat, lng, radiusMeters, 13..16) { done, all ->
-                        runOnUiThread { statusBar.text = "ذخیره نقشه: $done / $all" }
+                    com.gmap.data.TileCache.downloadAround(this@MainActivity, lat, lng, radiusMeters, 13..16) { done, totalCount ->
+                        runOnUiThread { statusBar.text = "ذخیره نقشه: $done / $totalCount" }
                     }
                 }
                 toast("نقشه ذخیره شد ($total تایل)")
