@@ -1,0 +1,79 @@
+<!doctype html><html><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+html,body,#map{height:100%;margin:0;padding:0;background:#e5e7eb}
+.leaflet-control-attribution{font-size:10px}
+.member-label{background:rgba(255,255,255,.9);border:1px solid #999;border-radius:4px;padding:1px 4px;font-size:11px;}
+.pick-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:999;background:#fff;padding:6px 10px;border-radius:8px;border:1px solid #999;font:13px sans-serif;display:none}
+</style></head><body>
+<div id="map"></div>
+<div id="hint" class="pick-hint">برای افزودن نقطه روی نقشه بزنید</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map',{zoomControl:true}).setView([35.6892,51.3890],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OSM'}).addTo(map);
+let myMarker=null, accuracyCircle=null, memberMarkers={}, routeLine=null, historyLine=null;
+let pickMode=false, pickPoints=[], pickMarkers=[], pickLine=null;
+function setMyLocation(lat,lng,acc){
+  const ll=[lat,lng];
+  if(!myMarker){ myMarker=L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#2563eb',fillOpacity:1}).addTo(map); map.setView(ll,16); }
+  else myMarker.setLatLng(ll);
+  if(acc && acc>0){ if(!accuracyCircle) accuracyCircle=L.circle(ll,{radius:acc,color:'#2563eb',weight:1,fillColor:'#2563eb',fillOpacity:.1}).addTo(map); else {accuracyCircle.setLatLng(ll); accuracyCircle.setRadius(acc);} }
+}
+function setMembers(list){
+  const seen={};
+  (list||[]).forEach(m=>{
+    if(m.lat==null||m.lng==null) return;
+    seen[m.id]=true; const ll=[m.lat,m.lng];
+    if(!memberMarkers[m.id]){
+      const c=L.circleMarker(ll,{radius:7,color:'#fff',weight:2,fillColor:m.color||'#16a34a',fillOpacity:1}).addTo(map);
+      c.bindTooltip((m.name||'عضو'),{permanent:true,direction:'top',className:'member-label',offset:[0,-8]});
+      memberMarkers[m.id]=c;
+    } else { memberMarkers[m.id].setLatLng(ll); }
+  });
+  Object.keys(memberMarkers).forEach(id=>{ if(!seen[id]){ map.removeLayer(memberMarkers[id]); delete memberMarkers[id]; } });
+}
+function setRoute(coords){
+  if(routeLine){ map.removeLayer(routeLine); routeLine=null; }
+  if(coords && coords.length){ routeLine=L.polyline(coords.map(p=>[p[0],p[1]]),{color:'#dc2626',weight:5,opacity:.8}).addTo(map); }
+}
+function setHistory(coords){
+  if(historyLine){ map.removeLayer(historyLine); historyLine=null; }
+  if(coords && coords.length){ historyLine=L.polyline(coords.map(p=>[p.lat,p.lng]),{color:'#7c3aed',weight:4,opacity:.8}).addTo(map); map.fitBounds(historyLine.getBounds(),{padding:[30,30]}); }
+}
+function clearHistory(){ if(historyLine){ map.removeLayer(historyLine); historyLine=null; } }
+function centerOn(lat,lng){ map.setView([lat,lng], Math.max(map.getZoom(),16)); }
+
+function startPickMode(){
+  pickMode=true; pickPoints=[]; clearPickDraw();
+  document.getElementById('hint').style.display='block';
+}
+function clearPickDraw(){
+  pickMarkers.forEach(m=>map.removeLayer(m)); pickMarkers=[];
+  if(pickLine){ map.removeLayer(pickLine); pickLine=null; }
+}
+function cancelPickMode(){
+  pickMode=false; pickPoints=[]; clearPickDraw();
+  document.getElementById('hint').style.display='none';
+}
+function getPickedPoints(){ return JSON.stringify(pickPoints); }
+function undoPickPoint(){
+  if(!pickPoints.length) return;
+  pickPoints.pop(); clearPickDraw();
+  pickPoints.forEach((p,i)=>{ pickMarkers.push(L.marker([p.lat,p.lng]).addTo(map).bindTooltip(String(i+1),{permanent:true,direction:'top'})); });
+  if(pickPoints.length>1) pickLine=L.polyline(pickPoints.map(p=>[p.lat,p.lng]),{color:'#f59e0b',weight:4,dashArray:'6 6'}).addTo(map);
+  if(window.AndroidBridge && AndroidBridge.onPickCount) AndroidBridge.onPickCount(pickPoints.length);
+}
+map.on('click', function(e){
+  if(!pickMode) return;
+  if(pickPoints.length>=9){ if(window.AndroidBridge) AndroidBridge.onPickLimit(); return; }
+  const p={lat:+e.latlng.lat.toFixed(6), lng:+e.latlng.lng.toFixed(6)};
+  pickPoints.push(p);
+  pickMarkers.push(L.marker([p.lat,p.lng]).addTo(map).bindTooltip(String(pickPoints.length),{permanent:true,direction:'top'}));
+  if(pickLine){ map.removeLayer(pickLine); }
+  if(pickPoints.length>1) pickLine=L.polyline(pickPoints.map(x=>[x.lat,x.lng]),{color:'#f59e0b',weight:4,dashArray:'6 6'}).addTo(map);
+  if(window.AndroidBridge && AndroidBridge.onPickCount) AndroidBridge.onPickCount(pickPoints.length);
+});
+function getCenter(){ const c=map.getCenter(); return JSON.stringify({lat:c.lat,lng:c.lng,zoom:map.getZoom()}); }
+</script></body></html>

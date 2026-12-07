@@ -318,6 +318,13 @@ class LocationSyncService : Service() {
             location.accuracy.toDouble(),
             tsMs
         )
+        // Persist locally for offline track (best-effort, no crash)
+        try {
+            val prefs = getSharedPreferences("gmap_native", Context.MODE_PRIVATE)
+            if (prefs.getBoolean("record_enabled", false)) {
+                com.gmap.data.LocalStore.addPoint(this, filtered.lat, filtered.lng, System.currentTimeMillis())
+            }
+        } catch (_: Exception) {}
         return Location(location).apply {
             latitude = filtered.lat
             longitude = filtered.lng

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/drawer_layout"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+
+        <WebView android:id="@+id/map_webview" android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView android:id="@+id/compass" android:layout_width="48dp" android:layout_height="48dp"
+            android:layout_gravity="top|start" android:layout_margin="12dp"
+            android:gravity="center" android:text="N" android:textStyle="bold"
+            android:textColor="#3e2723" android:background="#ddffffff"/>
+
+        <LinearLayout android:id="@+id/bottom_bar" android:layout_width="match_parent"
+            android:layout_height="64dp" android:layout_gravity="bottom"
+            android:background="#3e2723" android:orientation="horizontal"
+            android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="12dp">
+
+            <ImageButton android:id="@+id/btn_menu" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@android:color/transparent" android:src="@android:drawable/ic_menu_sort_by_size"
+                android:contentDescription="منو" android:tint="#ffffff"/>
+
+            <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
+
+            <FrameLayout android:layout_width="64dp" android:layout_height="56dp">
+                <ImageButton android:id="@+id/btn_mic" android:layout_width="56dp" android:layout_height="56dp"
+                    android:layout_gravity="center"
+                    android:background="@android:color/transparent" android:src="@android:drawable/ic_btn_speak_now"
+                    android:contentDescription="میکروفن" android:tint="#ffffff"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="▶" android:textColor="#ffffff" android:textSize="10sp"
+                    android:layout_gravity="bottom|end" android:layout_margin="6dp"/>
+            </FrameLayout>
+
+            <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
+        </LinearLayout>
+
+        <TextView android:id="@+id/status_bar" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_gravity="bottom"
+            android:layout_marginBottom="64dp" android:background="#aa000000"
+            android:textColor="#fff" android:padding="6dp" android:textSize="12sp"
+            android:text="آماده"/>
+    </FrameLayout>
+
+    <ScrollView android:id="@+id/drawer_panel" android:layout_width="300dp"
+        android:layout_height="match_parent" android:layout_gravity="start"
+        android:background="#fffaf5">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="16dp">
+
+            <Button android:id="@+id/btn_auth" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="ورود / حساب" />
+            <View android:layout_width="match_parent" android:layout_height="1dp"
+                android:background="#ccc" android:layout_marginTop="10dp" android:layout_marginBottom="10dp"/>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="ثبت مسیر" android:textSize="16sp"/>
+                <Switch android:id="@+id/switch_record" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+            </LinearLayout>
+
+            <Button android:id="@+id/btn_my_tracks" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="مسیرهای من" android:layout_marginTop="8dp"/>
+            <Button android:id="@+id/btn_voices" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="صوت‌ها" android:layout_marginTop="8dp"/>
+            <Button android:id="@+id/btn_voice_mode" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="حالت پخش صوت (خودکار/بوق/ساکت)" android:layout_marginTop="8dp"/>
+            <Button android:id="@+id/btn_group_settings" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="تنظیمات گروه" android:layout_marginTop="8dp"/>
+            <Button android:id="@+id/btn_group_route" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="مسیر گروه" android:layout_marginTop="8dp"/>
+            <Button android:id="@+id/btn_group_members" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="لیست اعضای گروه" android:layout_marginTop="8dp"/>
+            <Button android:id="@+id/btn_offline_map" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="ذخیره نقشه آفلاین" android:layout_marginTop="8dp"/>
+
+            <TextView android:id="@+id/group_info" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="گروه: -"
+                android:layout_marginTop="16dp" android:textColor="#555"/>
+        </LinearLayout>
+    </ScrollView>
+</androidx.drawerlayout.widget.DrawerLayout>

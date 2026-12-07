@@ -1,18 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">گمان نقشه</string>
-    <string name="web_app_url">https://gmap.ac9.ir/</string>
+    <string name="base_url">https://gmap.ac9.ir</string>
     <string name="background_location_channel">موقعیت پسزمینه</string>
     <string name="background_location_title">ارسال موقعیت در پسزمینه</string>
-    <string name="background_location_text">موقعیت شما برای اعضای گروه ارسال میشود</string>
-    <string name="background_location_permission_message">برای ارسال موقعیت هنگامی که اپ در پسزمینه است، گزینه «همیشه اجازه بده» را برای موقعیت مکانی انتخاب کنید.</string>
+    <string name="background_location_text">موقعیت شما برای گروه/تاریخچه ارسال میشود</string>
+    <string name="background_location_permission_message">برای ارسال موقعیت در پسزمینه، گزینه «همیشه اجازه بده» را انتخاب کنید.</string>
     <string name="background_location_permission_action">تنظیمات</string>
-    <string name="close_dialog_title">بستن برنامه</string>
-    <string name="close_dialog_message">بستن برنامه شما را از گروه خارج نمیکند.</string>
-    <string name="close_dialog_keep_running_message">گروه یا ذخیره موقعیت فعال است. برای ادامه ارسال موقعیت، برنامه در پسزمینه فعال میماند. میخواهید آن را مخفی کنید؟</string>
-    <string name="close_dialog_hide">مخفی و فعال در پسزمینه</string>
-    <string name="close_dialog_stay">ماندن در برنامه</string>
-    <string name="close_dialog_close">بستن</string>
-    <string name="close_dialog_minimize">مینیمایز</string>
-    <string name="close_dialog_cancel">لغو</string>
 </resources>
