@@ -32,6 +32,8 @@ import com.gmap.net.Api
 import com.gmap.net.ApiException
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -913,7 +915,4 @@ private object OkHttpHolder {
     val client: okhttp3.OkHttpClient = okhttp3.OkHttpClient.Builder().build()
 }
 
-private fun String.toRequestBody(mt: okhttp3.MediaType): okhttp3.RequestBody =
-    this.toByteArray().let { okhttp3.RequestBody.create(mt, it) }
-private fun String.toMediaType(): okhttp3.MediaType =
-    okhttp3.MediaType.get(this)
+
