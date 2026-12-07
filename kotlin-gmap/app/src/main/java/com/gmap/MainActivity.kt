@@ -378,11 +378,11 @@ class MainActivity : AppCompatActivity() {
     private fun syncWithToken(groupId: Long, token: String, lat: Double?, lng: Double?): JsonObject {
         val url = Api.baseUrl(this).trimEnd('/') + "/api/groups/$groupId/location"
         val bodyJson = JsonObject().apply { if (lat != null && lng != null) { addProperty("lat", lat); addProperty("lng", lng) } }
-        val media = okhttp3.MediaType.parse("application/json; charset=utf-8")!!
+        val media = "application/json; charset=utf-8".toMediaType()
         val req = okhttp3.Request.Builder().url(url)
             .header("Accept", "application/json")
             .header("X-Member-Token", token)
-            .post(okhttp3.RequestBody.create(media, bodyJson.toString()))
+            .post(bodyJson.toString().toRequestBody(media))
             .build()
         OkHttpHolder.client.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
@@ -690,7 +690,7 @@ class MainActivity : AppCompatActivity() {
         val gid = activeGroupId ?: return
         if (!save) { webView.evaluateJavascript("cancelPickMode()", null); pickingRoute = false; return }
         webView.evaluateJavascript("getPickedPoints()") { raw ->
-            val json = raw?.trim('"')?.replace("\"", """) ?: "[]"
+                        val json = raw?.trim('"')?.replace("\\\"", "\"") ?: "[]"
             val arr = try { com.google.gson.JsonParser.parseString(json).asJsonArray } catch (_: Exception) { JsonArray() }
             if (arr.size() < 2) { toast("حداقل ۲ نقطه"); startRoutePickResume(); return@evaluateJavascript }
             val body = JsonObject()
@@ -913,5 +913,7 @@ private object OkHttpHolder {
     val client: okhttp3.OkHttpClient = okhttp3.OkHttpClient.Builder().build()
 }
 
-private fun String.toRequestBody(mt: okhttp3.MediaType): okhttp3.RequestBody = okhttp3.RequestBody.create(mt, this)
-private fun String.toMediaType(): okhttp3.MediaType = okhttp3.MediaType.parse(this) ?: "application/octet-stream".let { okhttp3.MediaType.parse(it)!! }
+private fun String.toRequestBody(mt: okhttp3.MediaType): okhttp3.RequestBody =
+    this.toByteArray().let { okhttp3.RequestBody.create(mt, it) }
+private fun String.toMediaType(): okhttp3.MediaType =
+    okhttp3.MediaType.get(this)
